@@ -12,6 +12,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { execFileSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
@@ -187,7 +188,7 @@ import {
   PROVIDER_CHARGE_HELP, PROVIDER_DEFAULT_UNIT_NAMES,
   PROVIDER_PRICE_HELP, PROVIDER_PRICE_PLACEHOLDERS,
   SUPPORTED_PRICING_MODELS, categoryPricingModel, priceFieldForModel, resolvePricingModel
-} from ${JSON.stringify(tempModule)};
+} from ${JSON.stringify(pathToFileURL(tempModule).href)};
 
 const items = [
   ["plomeria es visita base y no por hora", categoryPricingModel(null, "PLOMERIA") === "BASE_VISIT"],

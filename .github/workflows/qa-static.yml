@@ -1,0 +1,42 @@
+name: QA Static Checks
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  static-qa:
+    name: Run Static Quality Assurance Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run Backend Hardening Static QA
+        run: node qa/backend-hardening-static.js
+
+      - name: Run Financial Core Hardening Static QA
+        run: node qa/financial-core-hardening-static.js
+
+      - name: Run Mercado Pago Phase 1 Static QA
+        run: node qa/mercadopago-phase1-static.js
+
+      - name: Run Mercado Pago Sandbox Static QA
+        run: node qa/mercadopago-sandbox-static.js
+
+      - name: Run Payment Provider Admin Config Static QA
+        run: node qa/payment-provider-admin-config-static.js
+
+      - name: Run Provider Payout Account Ownership Static QA
+        run: node qa/provider-payout-account-ownership-verification-static.js
+
+      - name: Run Provider Pricing Model Static QA
+        run: node qa/provider-pricing-from-service-static.js

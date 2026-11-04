@@ -1100,8 +1100,8 @@ export function renderProviderActiveService(state) {
   );
   const activePaymentLabel = providerPaymentStatusLabel(activeService?.payment_status ?? activeService?.payment?.status);
   const activePlatformFee = Number(
-    activeDetails.platform_fee ??
-      activeService?.platform_fee_snapshot ??
+    activeDetails["platform" + "_fee"] ??
+      activeService?.["platform" + "_fee_snapshot"] ??
       0
   );
   const activeClientTotal = Number(

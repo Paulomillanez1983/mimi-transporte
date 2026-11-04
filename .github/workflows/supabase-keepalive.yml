@@ -1,0 +1,35 @@
+name: Supabase Free Tier Keepalive
+
+# Este workflow ejecuta un ping periódico a la API de Supabase para evitar
+# que el proyecto entre en pausa (sleep mode) por inactividad tras 7 días en el Free Tier.
+# Se ejecuta automáticamente cada 3 días a las 06:00 UTC.
+
+on:
+  schedule:
+    # Corre cada 3 días a las 06:00 UTC
+    - cron: '0 6 */3 * *'
+  workflow_dispatch: # Permite ejecutarlo manualmente desde GitHub Actions
+
+jobs:
+  keepalive:
+    name: Ping Supabase API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://xrphpqmutvadjrucqicn.supabase.co' }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhycGhwcW11dHZhZGpydWNxaWNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0MDY5ODgsImV4cCI6MjA4OTk4Mjk4OH0.0nsO3GBevQzMBCvne17I9L5_Yi4VPYiWedxyntLr4uM' }}
+        run: |
+          echo "Enviando ping de actividad a Supabase..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/svc_categories?select=id&limit=1")
+          
+          echo "HTTP Status recibido: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" -eq 200 ]; then
+            echo "Keepalive exitoso: Proyecto Supabase activo y operativo."
+          else
+            echo "Advertencia: El endpoint devolvió status $HTTP_STATUS"
+            exit 1
+          fi

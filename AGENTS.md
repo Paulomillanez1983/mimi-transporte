@@ -146,5 +146,7 @@ Sin `package-lock.json`: no uses `npm ci`. Los scripts de `qa/*-static.js` corre
 7. **`svc_requests.status` sin CHECK constraint**: agregar uno (migración nueva, validando los estados existentes).
 8. **Unificar la config duplicada del admin** en `admin/supabase-admin-client.js`.
 9. **Buckets de Storage sin verificar**: `provider-avatars` + documentos KYC.
-10. **CI inexistente**: no hay `.github/workflows`. Ver el workflow de QA estático incluido en este paquete.
-11. **Sin backups ni keepalive**: el plan Free de Supabase pausa el proyecto a los 7 días sin actividad y no tiene backups automáticos.
+10. **CI agregado**: `.github/workflows/qa-static.yml` ejecuta los checks estáticos de QA.
+11. **Keepalive de Supabase configurado**: `.github/workflows/supabase-keepalive.yml` hace ping cada 3 días a la API de Supabase para evitar que el plan Free entre en sleep mode (pausa por inactividad a los 7 días). Alternativa redundante: configurar ping en cron-job.org.
+12. **Vertical de transporte eliminado**: Se borraron los archivos huérfanos de choferes y viajes; el repo es 100% MIMIGO Servicios.
+13. **Comisiones en efectivo y bloqueo**: Migración `20261104150000_provider_commission_debt_and_blocking.sql` para cómputo de saldo deudor y suspensión por mora.
