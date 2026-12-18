@@ -86,6 +86,19 @@ serve(async (req) => {
     const accepted = body.accepted === true || String(body.action || "").toLowerCase() === "accept";
     if (!assertUuid(offerId)) return json({ ok: false, error: "offer_id_invalid", correlation_id: correlationId }, 400);
     const admin = createClient(supabaseUrl, serviceRoleKey);
+    const { data: providerGate } = await admin
+      .from("svc_providers")
+      .select("id,commission_blocked")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (accepted && providerGate?.commission_blocked) {
+      return json({
+        ok: false,
+        error: "commission_debt_blocked",
+        message: "Tenes una comision pendiente de pago. Pagala para seguir recibiendo solicitudes.",
+        correlation_id: correlationId,
+      }, 403);
+    }
     if (!accepted) {
       const { data: provider, error: providerError } = await admin.from("svc_providers").select("id,user_id").eq("user_id", user.id).single();
       if (providerError) throw providerError;

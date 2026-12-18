@@ -1,0 +1,27 @@
+name: Uptime Check
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping mimigo.com.ar
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://mimigo.com.ar/)
+          echo "HTTP $code"
+          if [ "$code" -ge 400 ] || [ "$code" -eq 0 ]; then
+            echo "::error::mimigo.com.ar respondio $code"
+            exit 1
+          fi
+      - name: Ping app cliente
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://mimigo.com.ar/mimi-servicios/cliente.html)
+          echo "HTTP $code"
+          if [ "$code" -ge 400 ] || [ "$code" -eq 0 ]; then
+            echo "::error::cliente.html respondio $code"
+            exit 1
+          fi

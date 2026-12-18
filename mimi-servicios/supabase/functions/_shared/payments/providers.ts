@@ -305,14 +305,20 @@ export class MockPaymentProvider implements PaymentProvider {
 
   async verifyWebhook(req: Request, rawBody: string) {
     const payload = safeJson(rawBody);
-    const explicitMock =
+    const environment = String(Deno.env.get("PAYMENT_ENVIRONMENT") ?? "test").toLowerCase();
+    const realEnabled = ["true", "1", "yes", "on"].includes(
+      String(Deno.env.get("PAYMENTS_REAL_ENABLED") ?? "false").toLowerCase(),
+    );
+    const inTestMode = environment !== "production" || !realEnabled;
+    const explicitMock = inTestMode && (
       req.headers.get("x-mimi-test-webhook") === "1" ||
       req.headers.get("x-mimi-mock-signature") === "mock" ||
       Deno.env.get("PAYMENT_PROVIDER") === "mock" ||
-      Deno.env.get("ALLOW_MOCK_PAYMENT_WEBHOOKS") === "true";
+      Deno.env.get("ALLOW_MOCK_PAYMENT_WEBHOOKS") === "true"
+    );
 
     if (!explicitMock) {
-      return invalid(this.name, payload, "MOCK_WEBHOOK_NOT_EXPLICIT", "Mock webhooks require explicit mock/test mode.");
+      return invalid(this.name, payload, "MOCK_WEBHOOK_NOT_EXPLICIT", "Mock webhooks are only accepted in test mode (PAYMENT_ENVIRONMENT != production).");
     }
 
     return this.normalizeEvent(payload);

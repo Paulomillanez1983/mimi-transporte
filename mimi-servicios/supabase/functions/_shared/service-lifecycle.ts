@@ -142,37 +142,14 @@ function requestRequiresPayment(request: Record<string, unknown>) {
 }
 
 export async function assertRequestPaymentApproved(
-  admin: ReturnType<typeof createClient>,
-  request: Record<string, unknown>,
+  _admin: ReturnType<typeof createClient>,
+  _request: Record<string, unknown>,
 ) {
-  if (!requestRequiresPayment(request)) {
-    return { required: false, approved: true, payment: null };
-  }
-
-  const { data: payment, error } = await admin
-    .from("payments")
-    .select("id,status,provider_name,provider_payment_id,checkout_url,total_amount,provider_amount,currency,is_test,environment,updated_at")
-    .eq("context_type", "SERVICE_REQUEST")
-    .eq("context_id", request.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw error;
-
-  const paymentStatus = String(payment?.status ?? "MISSING").trim().toUpperCase();
-  if (!["APPROVED", "CAPTURED", "SETTLED"].includes(paymentStatus)) {
-    const paymentError = new Error("payment_not_approved") as Error & { details?: Record<string, unknown> };
-    paymentError.details = {
-      payment_required: true,
-      payment_status: paymentStatus,
-      payment_id: payment?.id ?? null,
-      provider_name: payment?.provider_name ?? null,
-    };
-    throw paymentError;
-  }
-
-  return { required: true, approved: true, payment };
+  // Modelo postpago vigente (40% sobre la tarifa del prestador):
+  // el cliente paga al prestador y la comision se registra como deuda del prestador al
+  // completar el trabajo (ver handleProviderComplete). Avanzar el servicio ya no exige
+  // un pago previo en la plataforma.
+  return { required: false, approved: true, payment: null };
 }
 
 type TransitionConfig = {
@@ -331,6 +308,27 @@ export async function handleProviderComplete(req: Request) {
     });
 
     if (rpcError) throw rpcError;
+
+    // Postpago: si el cliente no pago por la plataforma, la comision (40% de la tarifa
+    // del prestador) queda como deuda del prestador. Tolerancia: 2 trabajos impagos.
+    const commissionAmount = Number(request.platform_fee_snapshot ?? 0);
+    if (commissionAmount > 0) {
+      const { data: approvedPayment } = await admin
+        .from("payments")
+        .select("id")
+        .eq("context_type", "SERVICE_REQUEST")
+        .eq("context_id", requestId)
+        .in("status", ["APPROVED", "CAPTURED", "SETTLED"])
+        .limit(1)
+        .maybeSingle();
+      if (!approvedPayment) {
+        const { error: debtError } = await admin.rpc("svc_provider_add_commission_debt", {
+          p_provider_id: provider.id,
+          p_amount: commissionAmount,
+        });
+        if (debtError) console.error("commission debt error:", debtError);
+      }
+    }
 
     const now = new Date().toISOString();
     await admin

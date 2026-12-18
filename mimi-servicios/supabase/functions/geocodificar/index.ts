@@ -480,7 +480,7 @@ async function searchNominatimOnce(query: string, limit: number, bias?: ClientBi
   });
   const url = `https://nominatim.openstreetmap.org/search?${params.toString()}`;
   const res = await fetchJsonWithTimeout(url, {
-    headers: { "User-Agent": "MIMITransporte/1.0 (contacto: soporte@mimi.local)", Accept: "application/json" },
+    headers: { "User-Agent": "MIMIGO/1.0 (contacto: soporte@mimigo.com.ar)", Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
   const data = await res.json();
@@ -516,7 +516,7 @@ async function reverseGeocodeNominatim(lat: number, lng: number): Promise<Nomina
   });
   const url = `https://nominatim.openstreetmap.org/reverse?${params.toString()}`;
   const res = await fetchJsonWithTimeout(url, {
-    headers: { "User-Agent": "MIMITransporte/1.0 (contacto: soporte@mimi.local)", Accept: "application/json" },
+    headers: { "User-Agent": "MIMIGO/1.0 (contacto: soporte@mimigo.com.ar)", Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`Nominatim reverse error: ${res.status}`);
   const data = await res.json();
@@ -687,6 +687,19 @@ serve(async (req) => {
   }
 
   try {
+    // Solo usuarios autenticados: antes era un proxy abierto a Nominatim (OSM).
+    const authHeader = req.headers.get("Authorization") || "";
+    const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const sbUrl = Deno.env.get("SUPABASE_URL") || "";
+    const sbAnon = Deno.env.get("SUPABASE_ANON_KEY") || "";
+    const authOk = bearer && sbUrl && sbAnon
+      ? (await fetch(`${sbUrl}/auth/v1/user`, { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } })).ok
+      : false;
+    if (!authOk) {
+      return new Response(JSON.stringify({ exito: false, error: "AUTH_REQUIRED", data: [] }),
+        { status: 401, headers: corsHeaders });
+    }
+
     const body = await req.json().catch(() => ({}));
 
     // Modo feedback (existente)

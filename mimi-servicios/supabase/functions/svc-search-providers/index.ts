@@ -287,6 +287,7 @@ serve(async (req) => {
         .in("id", providerIds)
         .eq("approved", true)
         .eq("blocked", false)
+        .eq("commission_blocked", false)
         .in("status", ["ONLINE_IDLE", "BOOKED_UPCOMING"])
         .limit(100),
       admin

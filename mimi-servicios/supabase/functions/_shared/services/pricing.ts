@@ -1,4 +1,4 @@
-export const MIMI_PLATFORM_FEE_PERCENT = 30;
+export const MIMI_PLATFORM_FEE_PERCENT = 40;
 
 export type ServicePricingBreakdown = {
   providerPrice: number;

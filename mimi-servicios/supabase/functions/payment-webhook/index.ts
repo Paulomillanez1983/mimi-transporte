@@ -48,12 +48,16 @@ function providerIsMercadoPago(providerName: unknown) {
   return provider === "mercadopago" || provider === "mercado_pago";
 }
 
-function webhookProviderName(req: Request) {
-  try {
-    return new URL(req.url).searchParams.get("provider") ?? Deno.env.get("PAYMENT_PROVIDER") ?? "mock";
-  } catch {
-    return Deno.env.get("PAYMENT_PROVIDER") ?? "mock";
-  }
+function webhookProviderName(_req: Request) {
+  // El proveedor sale SIEMPRE de la configuracion del servidor, nunca del query string.
+  // Antes ?provider=mock permitia que cualquiera marcara pagos como aprobados con el mock.
+  return Deno.env.get("PAYMENT_PROVIDER") ?? "mock";
+}
+
+function webhookTestMode() {
+  const env = String(Deno.env.get("PAYMENT_ENVIRONMENT") ?? "test").toLowerCase();
+  const realEnabled = envFlag("PAYMENTS_REAL_ENABLED", false);
+  return env !== "production" || !realEnabled;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -124,6 +128,9 @@ async function handlePaymentWebhook(req: Request) {
   const rawBody = await req.text();
   const providerName = webhookProviderName(req);
   const provider = getPaymentProvider(providerName);
+  if ((provider.name === "mock" || provider.name === "manual") && !webhookTestMode()) {
+    return fail("MOCK_WEBHOOK_DISABLED_IN_PRODUCTION", 403);
+  }
   const traceId = crypto.randomUUID();
   const eventHash = await sha256Hex(`${providerName}:${rawBody}`);
   const event = await provider.verifyWebhook(req, rawBody);
@@ -492,6 +499,14 @@ async function handlePaymentWebhook(req: Request) {
     return fail("Payment update failed", 500, updateError);
   }
 
+  // Pago de comision del prestador aprobado: se salda la deuda y se lo desbloquea.
+  if (!outOfOrder && nextStatus === "APPROVED" && String(payment.context_type ?? "").toUpperCase() === "COMMISSION_PAYMENT") {
+    const { error: settleError } = await supabase.rpc("svc_provider_settle_commission", {
+      p_provider_id: payment.context_id,
+    });
+    if (settleError) console.error("[payment-webhook] commission settle failed", settleError);
+  }
+
   await supabase.from("payment_processor_events").upsert({
     provider_name: provider.name,
     provider_event_id: eventId,
@@ -516,7 +531,7 @@ async function handlePaymentWebhook(req: Request) {
     financial_operation_lock_id: operation.lock.id
   }, { onConflict: "provider_name,provider_event_id" });
 
-  if (!outOfOrder && nextStatus === "APPROVED") {
+  if (!outOfOrder && nextStatus === "APPROVED" && String(payment.context_type ?? "").toUpperCase() !== "COMMISSION_PAYMENT") {
     try {
       if (!await paymentCaptureLedgerAlreadyPosted(supabase, String(payment.id))) {
         await postPaymentCaptureLedger(supabase, updated, eventId, {

@@ -98,6 +98,25 @@ serve(async (req) => {
     let docsPatch: Record<string, unknown> = {};
 
     if (action === "approve") {
+      const { data: lastCheck } = await supabase
+        .from("svc_provider_identity_checks")
+        .select("id,status")
+        .eq("provider_id", provider_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const checkStatus = String(lastCheck?.status ?? "").toUpperCase();
+      if (!["REVIEW", "MANUAL_REVIEW", "APPROVED"].includes(checkStatus)) {
+        return json({
+          ok: false,
+          error: "kyc_not_ready",
+          message: "El prestador no tiene una verificacion de identidad valida (DNI + selfie) para aprobar.",
+          identity_status: checkStatus || "MISSING",
+        }, 409);
+      }
+    }
+
+    if (action === "approve") {
        providerPatch = {
          approved: true,
          blocked: false,
@@ -231,6 +250,14 @@ serve(async (req) => {
 
     if (docsError) {
       return json({ ok: false, error: "Documents update failed", details: docsError }, 500);
+    }
+
+    if (action === "approve") {
+      await supabase
+        .from("svc_provider_identity_checks")
+        .update({ status: "APPROVED" })
+        .eq("provider_id", provider_id)
+        .in("status", ["REVIEW", "MANUAL_REVIEW"]);
     }
 
     return json({

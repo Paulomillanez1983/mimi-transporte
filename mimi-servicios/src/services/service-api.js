@@ -1576,10 +1576,10 @@ function serviceClientPricing(providerAmount, currency = "ARS") {
   const providerPrice = String(currency).toUpperCase() === "ARS"
     ? Math.round(safeProviderAmount)
     : Math.round(safeProviderAmount * 100) / 100;
-  const platformFee = providerPrice > 0 ? Math.round(providerPrice * 0.3) : 0;
+  const platformFee = providerPrice > 0 ? Math.round(providerPrice * 0.4) : 0;
   return {
     provider_price: providerPrice,
-    platform_fee_percent: 30,
+    platform_fee_percent: 40,
     platform_fee: platformFee,
     total_price: providerPrice + platformFee
   };
