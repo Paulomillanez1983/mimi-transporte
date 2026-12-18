@@ -917,7 +917,7 @@ export function renderProviderDashboard(state) {
       <article class="provider-wallet-hero-card">
         <div class="provider-wallet-card-top">
           <span>Wallet MIMIGO</span>
-          <b class="provider-wallet-live-pill">Test</b>
+          <b class="provider-wallet-live-pill">Activa</b>
         </div>
         <strong>${escapeHtml(walletAmountLabel)}</strong>
         <small>${escapeHtml(walletAmountHelp)}</small>

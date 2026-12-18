@@ -8,7 +8,7 @@
     "message": "Ahora podes adjuntar hasta 3 fotos del problema al pedido: se comprimen en tu telefono y el prestador ve exactamente que hay que arreglar."
   },
   "provider": {
-    "version": "2026.12.18.6",
+    "version": "2026.12.18.11",
     "min_supported_version": "2026.05.14.11",
     "critical": true,
     "force_update": false,
