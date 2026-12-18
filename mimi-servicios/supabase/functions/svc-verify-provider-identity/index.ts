@@ -266,6 +266,20 @@ serve(async (req) => {
       return fail("No podés verificar documentos de otro prestador.", 403);
     }
 
+    // Prueba de vida: tiene que existir un pase de liveness de los ultimos 30 minutos.
+    const { data: livenessRow } = await supabaseAdmin
+      .from("svc_provider_liveness")
+      .select("id")
+      .eq("provider_id", provider.id)
+      .eq("passed", true)
+      .gte("created_at", new Date(Date.now() - 30 * 60 * 1000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!livenessRow) {
+      return fail("Primero hace la prueba de vida con la camara (boton 'Prueba de vida' en tu panel) y reintenta.", 409);
+    }
+
     const { data: docs, error: docsError } = await supabaseAdmin
       .from("svc_provider_documents")
       .select("id,provider_id,document_type,storage_bucket,storage_path,mime_type,file_size_bytes,review_status,metadata_json,created_at")
