@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.18.17";
+const MIMI_PROVIDER_BUILD = "2026.12.18.18";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -185,7 +185,7 @@ import {
   signOut,
   updateProviderStatus,
   verifyOtp
-} from "./services/service-api.js?v=2026.12.18.17";
+} from "./services/service-api.js?v=2026.12.18.18";
 import {
   detectDefaultCountry,
   loadPhoneCountries,
@@ -206,7 +206,7 @@ import {
   renderProviderScreen,
   renderProviderGuidedTemplateSelection,
   renderProviderServicePreviewSheet
-} from "./ui/render-provider.js?v=2026.12.18.17";
+} from "./ui/render-provider.js?v=2026.12.18.18";
 import {
   clearAuthRedirectIntent,
   forceCleanSession,
@@ -6748,9 +6748,12 @@ guideProviderStep(kind) {
 async confirmProviderWorkspaceSaved(providerId, payload = {}, workspace = {}) {
   const expectedAddress = String(payload.addressText ?? "").trim();
   const expectedBaseLocation = payload.providerBaseLocation || {};
+  // Ojo: Number(null) === 0. Si el formulario manda lat/lng en null (sin geolocalizacion),
+  // antes se interpretaba como "espero la ubicacion 0,0" y la confirmacion fallaba siempre.
+  const hasRawExpectedLocation = expectedBaseLocation.lat != null && expectedBaseLocation.lng != null && expectedBaseLocation.lat !== "" && expectedBaseLocation.lng !== "";
   const expectedLat = Number(expectedBaseLocation.lat);
   const expectedLng = Number(expectedBaseLocation.lng);
-  const hasExpectedLocation = Number.isFinite(expectedLat) && Number.isFinite(expectedLng);
+  const hasExpectedLocation = hasRawExpectedLocation && Number.isFinite(expectedLat) && Number.isFinite(expectedLng);
   const expectedOfferings = Array.isArray(payload.offerings)
     ? payload.offerings.filter((item) => item?.categoryId && item?.title)
     : [];
@@ -6828,7 +6831,9 @@ async confirmProviderWorkspaceSaved(providerId, payload = {}, workspace = {}) {
         sameOptionalNumber(match.fixed_price, expected.fixedPrice) &&
         normalizeText(match.unit_name) === normalizeText(expected.unitName) &&
         sameOptionalNumber(match.unit_price, expected.unitPrice) &&
-        sameOptionalNumber(match.minimum_charge, expected.minimumCharge ?? 0) &&
+        // El servidor normaliza minimumCharge vacio ("") a 0. El formulario manda "": con
+        // `?? 0` ese "" no se convertia y la comparacion daba null vs 0, fallando siempre.
+        sameOptionalNumber(match.minimum_charge ?? 0, expected.minimumCharge === "" || expected.minimumCharge == null ? 0 : expected.minimumCharge) &&
         sameOptionalNumber(match.minimum_hours, expected.minimumHours) &&
         sameOptionalNumber(match.maximum_hours, expected.maximumHours) &&
         Boolean(match.quote_required) === Boolean(expected.quoteRequired) &&

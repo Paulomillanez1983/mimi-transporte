@@ -8,12 +8,12 @@
     "message": "Ahora podes adjuntar hasta 3 fotos del problema al pedido: se comprimen en tu telefono y el prestador ve exactamente que hay que arreglar."
   },
   "provider": {
-    "version": "2026.12.18.17",
+    "version": "2026.12.18.18",
     "min_supported_version": "2026.05.14.11",
     "critical": true,
     "force_update": false,
     "icon_revision": "mimigo-status-badge-v11",
-    "message": "Las condiciones legales ya aceptadas no se vuelven a pedir. Servicios del prestador paso a paso."
+    "message": "Guardar servicio confirma contra la base sin falsos errores."
   },
   "admin": {
     "version": "2026.05.15.enterprise.5",
