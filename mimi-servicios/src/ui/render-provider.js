@@ -242,10 +242,17 @@ function providerLegalStatus(state = {}) {
     .sort()
     .pop();
 
+  // Si la lectura de aceptaciones no llegó (timeout / carga parcial) NO sabemos si aceptó.
+  // En ese caso no mostramos el gate: se le pide aceptar solo cuando la base confirmó que
+  // no hay aceptación vigente. Antes un timeout hacía reaparecer el cartel en cada entrada.
+  const acceptancesLoaded = state.provider?.business?.legalAcceptancesLoaded;
+  const pending = acceptancesLoaded === false && missing.length > 0;
+
   return {
     requirements,
     missing,
     accepted: requirements.length > 0 && missing.length === 0,
+    pending,
     acceptedAt
   };
 }
@@ -3425,7 +3432,7 @@ function renderProviderBusiness(state) {
     { step: "5", label: "Perfil", detail: providerFirstNameValue ? "Basico" : "Pendiente" }
   ];
 
-  if (!legal.accepted) {
+  if (!legal.accepted && !legal.pending) {
     container.innerHTML = `
       <section class="provider-stack provider-publisher-app provider-publisher-app-v3 provider-legal-required">
         ${renderProviderLegalGate(state)}

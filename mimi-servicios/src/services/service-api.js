@@ -25,6 +25,10 @@ const PROVIDER_PROFILE_SAFE_SELECT = "id,provider_id,first_name,bio,address_text
 const REQUEST_OFFER_SAFE_SELECT = "id,request_id,provider_id,status,sent_at,expires_at,responded_at,created_at,updated_at";
 const PROVIDER_WORKSPACE_READ_TIMEOUT_MS = 4500;
 const PROVIDER_WORKSPACE_LEGAL_TIMEOUT_MS = 2500;
+// La aceptacion legal no puede depender de una lectura apurada: si la consulta tarda
+// mas que el timeout, el panel interpretaba "no acepto" y volvia a pedir aceptar.
+// Le damos margen real y, si igual no llega, la UI lo trata como "sin dato" (no como rechazo).
+const PROVIDER_WORKSPACE_ACCEPTANCES_TIMEOUT_MS = 9000;
 const PROVIDER_DOCUMENT_URL_TIMEOUT_MS = 1500;
 const SERVICE_REQUEST_SAFE_SELECT = `
   id,
@@ -2336,12 +2340,13 @@ export async function loadProviderWorkspace(providerId) {
     }
   };
 
-  const legalRequirementsPromise = safeProviderWorkspaceRead(
-    "legal requirements",
-    () => loadProviderLegalRequirements(),
-    [],
-    PROVIDER_WORKSPACE_LEGAL_TIMEOUT_MS
-  );
+  // Requisitos legales vigentes del prestador: se resuelven con la definicion local.
+  // Antes se llamaba a get-legal-center en cada arranque, que tarda ~7 s y se cortaba a
+  // los 2,5 s (sumando demora y sin aportar nada: la version vigente es la misma).
+  const legalRequirementsPromise = Promise.resolve(mergeProviderLegalFallbacks());
+  // Aceptaciones: si la lectura falla o se pasa del timeout devuelve null ("sin dato").
+  // null NO significa "no acepto": la UI solo muestra el gate cuando hay una respuesta
+  // positiva de la base diciendo que no hay aceptacion vigente.
   const legalAcceptancesPromise = safeProviderWorkspaceRead(
     "legal acceptances",
     () => {
@@ -2360,8 +2365,8 @@ export async function loadProviderWorkspace(providerId) {
           return data ?? [];
         });
     },
-    [],
-    PROVIDER_WORKSPACE_LEGAL_TIMEOUT_MS
+    null,
+    PROVIDER_WORKSPACE_ACCEPTANCES_TIMEOUT_MS
   );
 
   const [
@@ -2466,7 +2471,9 @@ export async function loadProviderWorkspace(providerId) {
   // ¿Ya aceptó los términos de la versión actual? (para no pedirlos cada vez)
   // El cliente `supabase` ya está declarado al inicio de la función.
   const legalRequirements = await legalRequirementsPromise;
-  const legalAcceptances = await legalAcceptancesPromise;
+  const legalAcceptancesRaw = await legalAcceptancesPromise;
+  const legalAcceptancesLoaded = Array.isArray(legalAcceptancesRaw);
+  const legalAcceptances = legalAcceptancesLoaded ? legalAcceptancesRaw : [];
 
   const profileRow = profileRows?.[0] ?? null;
   const profileDetailRow = profileDetailRows?.[0] ?? null;
@@ -2503,7 +2510,8 @@ export async function loadProviderWorkspace(providerId) {
     categories: categoryRows ?? [],
     completedCount: completedCountResult?.count ?? 0,
     legalRequirements,
-    legalAcceptances
+    legalAcceptances,
+    legalAcceptancesLoaded
   };
 }
 

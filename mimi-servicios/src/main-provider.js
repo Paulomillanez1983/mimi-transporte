@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.18.14";
+const MIMI_PROVIDER_BUILD = "2026.12.18.15";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -185,7 +185,7 @@ import {
   signOut,
   updateProviderStatus,
   verifyOtp
-} from "./services/service-api.js?v=2026.06.05.2";
+} from "./services/service-api.js?v=2026.12.18.15";
 import {
   detectDefaultCountry,
   loadPhoneCountries,
@@ -206,7 +206,7 @@ import {
   renderProviderScreen,
   renderProviderGuidedTemplateSelection,
   renderProviderServicePreviewSheet
-} from "./ui/render-provider.js?v=2026.09.19.13";
+} from "./ui/render-provider.js?v=2026.12.18.15";
 import {
   clearAuthRedirectIntent,
   forceCleanSession,
@@ -2644,7 +2644,8 @@ providerWorkspaceFallback() {
     offersCount: 0,
     earningsTotal: 0,
     legalRequirements: [],
-    legalAcceptances: []
+    legalAcceptances: [],
+    legalAcceptancesLoaded: false
   };
 }
 
@@ -3617,7 +3618,8 @@ phoneVerificationErrorText(error) {
           availability,
           documents,
           reviews,
-          legalAcceptances: Array.isArray(workspace.legalAcceptances) ? workspace.legalAcceptances : []
+          legalAcceptances: Array.isArray(workspace.legalAcceptances) ? workspace.legalAcceptances : [],
+          legalAcceptancesLoaded: workspace.legalAcceptancesLoaded !== false
         },
         guidedService: this.state?.provider?.guidedService ?? this.providerGuidedServiceFallback(),
 stats: {
@@ -6975,6 +6977,12 @@ async handleProviderLegalGateAccept(source = null) {
     const providerId = this.state?.session?.providerId;
     if (providerId) {
       const workspace = await loadProviderWorkspace(providerId);
+      // Si la relectura no pudo confirmar las aceptaciones (timeout), no pisamos las que
+      // el servidor acaba de registrar: quedan las que ya tenemos en estado.
+      if (workspace.legalAcceptancesLoaded === false) {
+        workspace.legalAcceptances = this.state?.provider?.business?.legalAcceptances ?? [];
+        workspace.legalAcceptancesLoaded = true;
+      }
       this.applyWorkspaceToState(workspace);
     }
     renderProviderScreen(this.state);
