@@ -21,6 +21,14 @@ function injectStyle() {
     #providerWizardNav .pw-next { background: #2563eb; color: #fff; }
     #providerWizardNav .pw-prev { background: #374151; color: #fff; }
     #providerWizardNav .pw-msg { flex: 1 0 100%; background: #fef3c7; color: #7c2d12; border: 1px solid #f59e0b; border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700; }
+    details.provider-flow-step-ai.pw-step-rubro > summary,
+    details.provider-flow-step-ai.pw-step-rubro > :not(#pwRubroPicker) { display: none !important; }
+    #pwRubroPicker { margin: 4px 0 8px; }
+    #pwRubroPicker h4 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+    #pwRubroPicker p { margin: 0 0 10px; font-size: 13px; opacity: .75; }
+    #pwRubroPicker .pw-rubro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    #pwRubroPicker .pw-rubro-btn { text-align: left; border: 2px solid #e5e7eb; background: #fff; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    #pwRubroPicker .pw-rubro-btn.is-picked { border-color: #2563eb; background: #eff6ff; }
   `;
   document.head.appendChild(st);
 }
@@ -44,7 +52,8 @@ function validateStep(form, key) {
     const selectedCards = form.querySelectorAll("[data-provider-suggestion-card].is-selected").length;
     const checkedCategories = form.querySelectorAll("[name^='categoryActive:']:checked").length;
     const hiddenCategoryId = String(form.querySelector("[name='offering:0:categoryId']")?.value || "").trim();
-    if (!selectedCards && !checkedCategories && !hiddenCategoryId) {
+    const pickedByWizard = form.querySelectorAll("#pwRubroPicker .pw-rubro-btn.is-picked").length;
+    if (!selectedCards && !checkedCategories && !hiddenCategoryId && !pickedByWizard) {
       return { ok: false, msg: "Primero tocá una tarjeta de rubro (por ejemplo Limpieza de casa) y después Siguiente." };
     }
     return { ok: true };
@@ -66,6 +75,49 @@ function validateStep(form, key) {
     return { ok: true };
   }
   return { ok: true };
+}
+
+function renderRubroPicker(form, ai, isRubroStep) {
+  if (!ai) return;
+  ai.classList.toggle("pw-step-rubro", isRubroStep);
+  let picker = ai.querySelector("#pwRubroPicker");
+  if (!isRubroStep) { if (picker) picker.remove(); return; }
+  const select = form.querySelector("[name='offering:0:categoryId']");
+  if (!select) return;
+  const options = [...select.options].filter((o) => o.value && o.value.trim());
+  if (!options.length) return;
+  if (!picker) {
+    picker = document.createElement("div");
+    picker.id = "pwRubroPicker";
+    ai.appendChild(picker);
+  }
+  const current = String(select.value || "").trim();
+  const sig = options.map((o) => o.value + ":" + o.textContent).join("|") + "#" + current;
+  if (picker.dataset.pwSig === sig) return;
+  picker.dataset.pwSig = sig;
+  picker.innerHTML = `
+    <h4>¿Qué rubro querés ofrecer?</h4>
+    <p>Tocá el rubro que vas a prestar y después "Siguiente".</p>
+    <div class="pw-rubro-grid">
+      ${options.map((o) => `<button type="button" class="pw-rubro-btn${String(o.value) === current ? " is-picked" : ""}" data-pw-rubro="${o.value}">${o.textContent.replace(/</g, "&lt;")}</button>`).join("")}
+    </div>
+  `;
+  picker.querySelectorAll("[data-pw-rubro]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.pwRubro;
+      select.value = id;
+      try { select.dispatchEvent(new Event("change", { bubbles: true })); } catch (_e) {}
+      const title = form.querySelector("[name='offering:0:title']");
+      if (title && !String(title.value || "").trim()) { title.value = btn.textContent.trim(); }
+      form.querySelectorAll("[name^='categoryActive:']").forEach((input) => {
+        input.checked = String(input.name).replace("categoryActive:", "") === id;
+      });
+      picker.querySelectorAll(".pw-rubro-btn").forEach((b) => b.classList.toggle("is-picked", b === btn));
+      wizardMsg = "";
+      picker.dataset.pwSig = "";
+      apply(form);
+    });
+  });
 }
 
 function apply(form) {
@@ -90,6 +142,7 @@ function apply(form) {
     showEl.classList.remove("pw-hidden");
     cur.el.open = true;
   }
+  renderRubroPicker(form, ai, !isFinal && parts[stepIndex].key === "rubro");
 
   const footer = form.querySelector(".provider-simple-footer");
   const saveBtn = form.querySelector(".provider-save-button");
