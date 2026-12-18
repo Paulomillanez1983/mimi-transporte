@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
-const FUNCTION_BUILD = "2026.05.20.14-publication-idempotent";
+const FUNCTION_BUILD = "2026.12.18.18-save-fix";
 
 const defaultAllowedOrigins = [
   "https://mimigo.com.ar",
@@ -455,7 +455,7 @@ async function resolveProviderIdForUser(admin: any, requestedProviderId: string,
   throw providerError;
 }
 
-async function assertCategoriesExist(admin: any, categoryIds: string[]) {
+async function assertCategoriesExist(admin: any, categoryIds: string[], providerId = "") {
   const uniqueIds = [...new Set(categoryIds.filter(assertUuid))];
   if (!uniqueIds.length) return;
 
@@ -466,9 +466,31 @@ async function assertCategoriesExist(admin: any, categoryIds: string[]) {
 
   if (error) throw error;
 
-  const valid = new Set((data || []).filter((row: JsonRecord) => row.active !== false).map((row: JsonRecord) => String(row.id)));
-  const missing = uniqueIds.filter((id) => !valid.has(id));
+  const rows = (data || []) as JsonRecord[];
+  const existingIds = new Set(rows.map((row) => String(row.id)));
+  const missing = uniqueIds.filter((id) => !existingIds.has(id));
   if (missing.length) throw new Error("category_not_available");
+
+  const inactiveIds = rows.filter((row) => row.active === false).map((row) => String(row.id));
+  if (!inactiveIds.length) return;
+
+  // Una categoria puede estar inactiva en el catalogo (ya no se ofrece a clientes nuevos) y
+  // el prestador igual tener un servicio guardado en ella. El formulario reenvia ese
+  // servicio existente al guardar otro: si el proveedor ya tiene una oferta en esa categoria,
+  // se permite conservarla en vez de rechazar todo el guardado.
+  if (providerId) {
+    const { data: existingOfferings, error: existingError } = await admin
+      .from("svc_provider_service_offerings")
+      .select("category_id")
+      .eq("provider_id", providerId)
+      .in("category_id", inactiveIds);
+    if (existingError) throw existingError;
+    const backedByExisting = new Set((existingOfferings || []).map((row: JsonRecord) => String(row.category_id)));
+    const stillBlocked = inactiveIds.filter((id) => !backedByExisting.has(id));
+    if (!stillBlocked.length) return;
+  }
+
+  throw new Error("category_not_available");
 }
 
 async function assertOfferingOwnership(admin: any, providerId: string, offerings: JsonRecord[]) {
@@ -1090,6 +1112,11 @@ serve(async (req) => {
     return new Response("ok", { status: 200, headers: corsHeaders });
   }
 
+  // El correlationId tiene que vivir fuera del try: el catch tambien lo usa.
+  // Antes se declaraba con const dentro del try y el catch lanzaba ReferenceError,
+  // asi que TODO error de validacion terminaba en un 500 "Internal Server Error"
+  // (que en el navegador se ve como "Failed to fetch").
+  let correlationId = "";
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -1106,7 +1133,7 @@ serve(async (req) => {
     const rawBodyProviderId = body.providerId || body.provider_id || "";
     const rawHeaderProviderId = req.headers.get("x-mimi-provider-id") || "";
     const rawQueryProviderId = url.searchParams.get("provider_id") || url.searchParams.get("providerId") || "";
-    const correlationId =
+    correlationId =
       cleanText(body.correlationId || body.correlation_id || req.headers.get("x-mimi-correlation-id"), 120) ||
       crypto.randomUUID?.() ||
       `svc-save-${Date.now()}`;
@@ -1251,7 +1278,7 @@ serve(async (req) => {
       ...offerings.map((item) => String(item.category_id || "")),
     ];
 
-    await assertCategoriesExist(admin, categoryIds);
+    await assertCategoriesExist(admin, categoryIds, providerId);
     await assertOfferingOwnership(admin, providerId, offerings);
 
     const { data: previousOfferings, error: previousOfferingsError } = await admin
