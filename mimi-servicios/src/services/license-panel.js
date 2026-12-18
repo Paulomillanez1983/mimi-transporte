@@ -167,4 +167,28 @@ function ensureButton() {
   document.body.appendChild(btn);
 }
 
-setTimeout(ensureButton, 1800);
+async function isEnfermeriaApplicant() {
+  try {
+    const c = getSupabaseClient();
+    if (!c) return false;
+    const { data: sess } = await c.auth.getSession();
+    const uid = sess?.session?.user?.id;
+    if (!uid) return false;
+    const { data: prov } = await c.from("svc_providers").select("id").eq("user_id", uid).maybeSingle();
+    if (!prov?.id) return false;
+    const { data: lic } = await c.from("svc_provider_licenses").select("id").eq("provider_id", prov.id).limit(1);
+    if (lic && lic.length) return true;
+    const { data: cat } = await c.from("svc_categories").select("id").eq("code", "ENFERMERIA").maybeSingle();
+    if (cat?.id) {
+      const { data: off } = await c.from("svc_provider_service_offerings").select("id").eq("provider_id", prov.id).eq("category_id", cat.id).limit(1);
+      if (off && off.length) return true;
+    }
+    return false;
+  } catch (_e) { return false; }
+}
+async function maybeMount() {
+  if (await isEnfermeriaApplicant()) ensureButton();
+  else document.getElementById(BTN_ID)?.remove();
+}
+setTimeout(maybeMount, 1500);
+setInterval(maybeMount, 30000);
