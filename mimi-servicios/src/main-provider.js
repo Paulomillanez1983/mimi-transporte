@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.18.11";
+const MIMI_PROVIDER_BUILD = "2026.12.18.12";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -6575,7 +6575,57 @@ for (const category of availableCategories) {
   };
 }
 
-async handleProviderBusinessSubmit(event) {
+guideProviderStep(kind) {
+    const isPrice = kind === "price";
+    const details = document.querySelector(isPrice ? "details.provider-flow-step-details" : "details.provider-flow-step-ai");
+    if (details) {
+      details.open = true;
+      details.classList.add("is-guided");
+    }
+    let field = null;
+    if (isPrice) {
+      field =
+        document.querySelector("#providerServiceDetails input[data-provider-price-input]") ||
+        document.querySelector("#providerServiceDetails input[name$=':pricePerHour']:not([type=hidden])");
+    } else {
+      field = document.querySelector("textarea[name='providerAiPrompt']");
+    }
+    const target = field || details;
+    if (target) {
+      window.setTimeout(() => {
+        try { target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_e) {}
+      }, 60);
+    }
+    if (field) {
+      window.setTimeout(() => {
+        try { field.focus({ preventScroll: true }); } catch (_e) {}
+        field.classList.add("provider-field-missing");
+        const hintId = "providerGuideHint";
+        let hint = document.getElementById(hintId);
+        if (!hint) {
+          hint = document.createElement("div");
+          hint.id = hintId;
+          hint.className = "provider-guide-hint";
+          hint.setAttribute("role", "status");
+          field.parentElement?.insertBefore(hint, field);
+        }
+        hint.textContent = isPrice
+          ? "Completá acá el precio por hora (obligatorio) y después tocá Guardar y publicar."
+          : "Elegí uno de los rubros de arriba para continuar.";
+        field.addEventListener(
+          "input",
+          () => {
+            field.classList.remove("provider-field-missing");
+            document.getElementById(hintId)?.remove();
+            details?.classList.remove("is-guided");
+          },
+          { once: true },
+        );
+      }, 220);
+    }
+  }
+
+  async handleProviderBusinessSubmit(event) {
   event.preventDefault();
 
   const form = event.target;
@@ -6611,7 +6661,8 @@ async handleProviderBusinessSubmit(event) {
   const payload = this.collectProviderBusinessPayload(form);
 
   if (!payload.categories.length) {
-    this.showToast("Elegi al menos una profesion o categoria", "warning");
+    this.guideProviderStep("rubro");
+    this.showToast("Paso 1: elegí el rubro de tu servicio y volvé a Guardar.", "warning");
     await waitForSaveFeedback();
     stopSaveFeedback();
     return;
@@ -6630,14 +6681,16 @@ async handleProviderBusinessSubmit(event) {
   });
 
   if (hasInvalidPricing) {
-    this.showToast("Cada rubro necesita un precio de referencia o usar Cotizar antes de confirmar", "warning");
+    this.guideProviderStep("price");
+    this.showToast("Falta el precio (paso 2): cargá el Precio por hora y volvé a Guardar.", "warning");
     await waitForSaveFeedback();
     stopSaveFeedback();
     return;
   }
 
   if (payload.offerings.some((item) => !item.title || !item.categoryId)) {
-    this.showToast("Revisa los trabajos publicados: falta titulo o categoria", "warning");
+    this.guideProviderStep("price");
+    this.showToast("Paso 2: falta el nombre público del servicio o el rubro. Completalo y volvé a Guardar.", "warning");
     await waitForSaveFeedback();
     stopSaveFeedback();
     return;

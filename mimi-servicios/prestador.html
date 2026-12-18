@@ -63,6 +63,12 @@
       bearing: 0
     };
   </script>
+  <style id="mimi-ux-guide">
+    /* Guía paso a paso al guardar un servicio: campo faltante resaltado + aviso inline. */
+    .provider-field-missing { outline: 2px solid #f59e0b !important; outline-offset: 2px; background: #fffbeb !important; }
+    .provider-guide-hint { margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px; background: #fef3c7; border: 1px solid #f59e0b; color: #7c2d12; font-size: 12px; font-weight: 600; line-height: 1.3; }
+    .provider-flow-step.is-guided { box-shadow: inset 0 0 0 2px #f59e0b; border-radius: 16px; }
+  </style>
 </head>
 
 <body class="provider-auth-loading">
@@ -796,7 +802,7 @@
   <script src="/mimi-servicios/env.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Push notifications are initialized from src/services/push.js. -->
-  <script type="module" src="/mimi-servicios/src/main-provider.js?v=2026.12.18.11"></script>
+  <script type="module" src="/mimi-servicios/src/main-provider.js?v=2026.12.18.12"></script>
   <script type="module" src="/mimi-servicios/src/services/commission-banner.js?v=2026.12.18.1"></script>
   <script type="module" src="/mimi-servicios/src/services/quote-panel.js?v=2026.12.18.1"></script>
   <script type="module" src="/mimi-servicios/src/services/error-reporter.js?v=2026.12.18.2"></script>
