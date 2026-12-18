@@ -2552,6 +2552,18 @@ function normalizePricingModelForCategory(value) {
     : "";
 }
 
+function mergeRemoteWithLocalFallback(remoteCategories, localCategories) {
+  const remote = Array.isArray(remoteCategories) ? remoteCategories : [];
+  const local = Array.isArray(localCategories) ? localCategories : [];
+  if (!remote.length) return local;
+  // El catalogo remoto manda: solo conservamos datos locales (iconos/aliases) de rubros activos.
+  const remoteCodes = new Set(
+    remote.map((c) => String(c?.code ?? "").trim().toUpperCase()).filter(Boolean)
+  );
+  const stillActive = local.filter((c) => remoteCodes.has(String(c?.code ?? "").trim().toUpperCase()));
+  return mergeCategories(remote, stillActive);
+}
+
 function mergeCategories(remoteCategories = [], localCategories = []) {
   const byCode = new Map();
 
@@ -3046,7 +3058,7 @@ async function hydrateClientCmsRuntime() {
     const cmsCategories = await loadCmsServiceCategories([]);
     if (Array.isArray(cmsCategories) && cmsCategories.length) {
       appConfig.categories = rankCategoriesForClient(
-        mergeCategories(cmsCategories, appConfig.categories)
+        mergeRemoteWithLocalFallback(cmsCategories, appConfig.categories)
       );
       setState((draft) => {
         draft.meta.cmsLoadedAt = new Date().toISOString();
@@ -3188,7 +3200,7 @@ async function bootstrapAsyncData() {
   }
 
   appConfig.categories = rankCategoriesForClient(
-    mergeCategories(categories, appConfig.categories)
+    mergeRemoteWithLocalFallback(categories, appConfig.categories)
   );
 
   hydrateClientCmsRuntime().catch((error) => {
@@ -3512,7 +3524,7 @@ async function ensureSelectedCategoryHasBackendId() {
   try {
     const remoteCategories = await loadCategories();
     appConfig.categories = rankCategoriesForClient(
-      mergeCategories(remoteCategories, appConfig.categories)
+      mergeRemoteWithLocalFallback(remoteCategories, appConfig.categories)
     );
 
     const matchedCategory = appConfig.categories.find(
