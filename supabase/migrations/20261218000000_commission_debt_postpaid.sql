@@ -88,22 +88,7 @@ $function$;
 revoke all on function public.svc_provider_settle_commission(uuid) from public, anon, authenticated;
 grant execute on function public.svc_provider_settle_commission(uuid) to service_role;
 
--- El prestador que recibio la oferta puede leer el pedido (direccion, notas, precio, metadata)
--- para poder decidir y para ver las fotos. Antes solo lo veia aceptado o admin.
-drop policy if exists svc_requests_provider_offer_read on public.svc_requests;
-create policy svc_requests_provider_offer_read
-  on public.svc_requests
-  for select to authenticated
-  using (
-    exists (
-      select 1
-      from public.svc_request_offers o
-      where o.request_id = svc_requests.id
-        and o.provider_id = public.svc_get_provider_id_by_user(auth.uid())
-    )
-  );
-
--- Fotos del pedido: ademas del dueno, el prestador que recibio la oferta puede leerlas.
+-- NOTA: svc_requests_client_read (ya existente en vivo) incluye selected_provider_id = svc_get_provider_id_by_user(auth.uid()),\n-- asi que el prestador ofertado ya puede leer el pedido. NO agregar una policy que consulte svc_request_offers:\n-- svc_request_offers_participant_read consulta svc_requests y se produce recursion infinita.\n\n-- Fotos del pedido: ademas del dueno, el prestador que recibio la oferta puede leerlas.
 drop policy if exists "svc_request_photos: dueno y destinatarios" on public.svc_request_photos;
 create policy "svc_request_photos: dueno y destinatarios"
   on public.svc_request_photos for select to authenticated
