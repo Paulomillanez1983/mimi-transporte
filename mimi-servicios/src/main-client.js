@@ -58,7 +58,7 @@ import {
   invalidateCancellationRulesCache,
   requestCancellationConfirmation
 } from "./services/cancellation-policy.js?v=2026.09.18.1";
-import { autoMountRequestPhotoPicker, uploadPendingRequestPhotos } from "./services/request-photos.js?v=2026.09.19.1";
+import { autoMountRequestPhotoPicker, uploadPendingRequestPhotos } from "./services/request-photos.js?v=2026.12.18.7";
 
 // La pantalla de fotos del problema se engancha sola cuando aparece el formulario del
 // pedido: asi un redibujado no la rompe y no hay que tocarlo desde el render.
@@ -118,7 +118,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.18.6";
+const MIMI_CLIENT_BUILD = "2026.12.18.7";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;

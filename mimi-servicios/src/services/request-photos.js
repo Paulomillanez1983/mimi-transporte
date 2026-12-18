@@ -18,6 +18,9 @@ import { createPhotoPicker, uploadRequestPhotos, PHOTO_LIMITS } from "./photo-co
 import { getSupabaseClient } from "./supabase.js?v=2026.05.17.2";
 
 const CONTAINER_ID = "requestPhotosStep";
+// Lanzamiento: los 4 rubros por hora no usan fotos (y el prestador todavia no las visualiza).
+// Se habilita por categoria cuando sumemos oficios con presupuesto y vista de fotos en el prestador.
+const REQUEST_PHOTOS_ENABLED = false;
 
 let picker = null;
 let observer = null;
@@ -101,6 +104,10 @@ export async function uploadPendingRequestPhotos(requestId) {
  * Arranca cuando el documento ya está listo.
  */
 export function autoMountRequestPhotoPicker() {
+  if (!REQUEST_PHOTOS_ENABLED) {
+    document.getElementById(CONTAINER_ID)?.remove();
+    return;
+  }
   if (mountRequestPhotoPicker()) return;
 
   const intentar = () => {
