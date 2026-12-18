@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
-const FUNCTION_BUILD = "2026.12.18.19-save-fix";
+const FUNCTION_BUILD = "2026.12.18.20-save-fix";
 
 const defaultAllowedOrigins = [
   "https://mimigo.com.ar",
@@ -508,8 +508,12 @@ async function assertOfferingOwnership(admin: any, providerId: string, offerings
 
   if (error) throw error;
 
-  const owned = new Set((data || []).filter((row: JsonRecord) => row.provider_id === providerId).map((row: JsonRecord) => String(row.id)));
-  const invalid = ids.filter((id) => !owned.has(id));
+  // Una oferta nueva ya trae un id generado en normalizeOfferings y todavia no existe en la
+  // base: eso es valido. Solo se rechaza un id que exista y sea de otro prestador.
+  const ownerByOfferingId = new Map(
+    (data || []).map((row: JsonRecord) => [String(row.id), String(row.provider_id)]),
+  );
+  const invalid = ids.filter((id) => ownerByOfferingId.has(id) && ownerByOfferingId.get(id) !== providerId);
   if (invalid.length) throw new Error("offering_forbidden");
 }
 
