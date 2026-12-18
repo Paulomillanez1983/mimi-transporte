@@ -288,6 +288,7 @@ serve(async (req) => {
         .eq("approved", true)
         .eq("blocked", false)
         .eq("commission_blocked", false)
+        .not("kyc_tax_id_hash", "is", null)
         .in("status", ["ONLINE_IDLE", "BOOKED_UPCOMING"])
         .limit(100),
       admin

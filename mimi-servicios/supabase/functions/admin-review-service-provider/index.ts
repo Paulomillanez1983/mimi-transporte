@@ -81,7 +81,7 @@ serve(async (req) => {
 
     const { data: provider, error: providerFetchError } = await supabase
       .from("svc_providers")
-      .select("id,user_id,email,full_name,approved,blocked,status")
+      .select("id,user_id,email,full_name,approved,blocked,status,kyc_tax_id_hash")
       .eq("id", provider_id)
       .maybeSingle();
 
@@ -98,6 +98,14 @@ serve(async (req) => {
     let docsPatch: Record<string, unknown> = {};
 
     if (action === "approve") {
+      if (!(provider as Record<string, unknown>).kyc_tax_id_hash) {
+        return json({
+          ok: false,
+          error: "cuit_required",
+          message: "Falta el CUIT/CUIL del prestador (se carga en la cuenta de cobro). Sin CUIT no se puede aprobar.",
+        }, 409);
+      }
+
       const { data: lastCheck } = await supabase
         .from("svc_provider_identity_checks")
         .select("id,status")

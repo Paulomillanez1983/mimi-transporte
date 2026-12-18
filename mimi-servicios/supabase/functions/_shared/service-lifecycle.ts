@@ -327,6 +327,7 @@ export async function handleProviderComplete(req: Request) {
           p_amount: commissionAmount,
         });
         if (debtError) console.error("commission debt error:", debtError);
+        else await sendCommissionDebtEmail(admin, provider, commissionAmount);
       }
     }
 
@@ -381,5 +382,33 @@ export async function handleProviderComplete(req: Request) {
       { ok: false, error: messageForError(error), details: detailsForError(error), correlation_id: correlationId },
       statusCodeForError(error),
     );
+  }
+}
+
+
+// Aviso por email (Resend) cuando se registra deuda de comision.
+async function sendCommissionDebtEmail(admin: any, provider: any, commissionAmount: number) {
+  try {
+    const apiKey = Deno.env.get("RESEND_API_KEY");
+    if (!apiKey) return;
+    const userId = provider?.user_id;
+    if (!userId) return;
+    const { data: userRes } = await admin.auth.admin.getUserById(userId);
+    const to = userRes?.user?.email;
+    if (!to) return;
+    const from = Deno.env.get("LEGAL_EMAIL_FROM") ?? "MIMIGO <no-reply@mimigo.com.ar>";
+    const money = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(Number(commissionAmount || 0));
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: "Tenes una comision pendiente en MIMIGO",
+        html: `<p>Hola,</p><p>Se registro una comision de <strong>$${money}</strong> por el trabajo que completaste.</p><p>Para seguir recibiendo solicitudes, pagala desde tu panel: <a href="https://mimigo.com.ar/prestador">mimigo.com.ar/prestador</a> - boton "Pagar comision".</p><p>Tenes tolerancia de 2 trabajos impagos: si llegas a 2, no vas a recibir nuevas solicitudes hasta pagar.</p>`,
+      }),
+    });
+  } catch (emailErr) {
+    console.error("commission email error:", emailErr);
   }
 }
