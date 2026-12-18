@@ -358,7 +358,7 @@ async function createOrReuseDynamicCategory(
       match_signature: candidate.signature,
       usage_count: 1,
       last_matched_at: new Date().toISOString(),
-      active: true,
+      active: false,
     })
     .select("id,code,name,description,default_pricing_model,requires_provider_quote,auto_created,discovery_status,source")
     .single();
