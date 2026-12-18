@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
-const FUNCTION_BUILD = "2026.12.18.18-save-fix";
+const FUNCTION_BUILD = "2026.12.18.19-save-fix";
 
 const defaultAllowedOrigins = [
   "https://mimigo.com.ar",
@@ -319,6 +319,10 @@ function normalizeOfferings(payload: JsonRecord) {
     if (id) {
       if (!assertUuid(id)) throw new Error("offering_id_invalid");
       row.id = id;
+    } else {
+      // PostgREST arma un solo INSERT con la union de columnas: si una fila trae id y otra no,
+      // la que no trae recibe NULL y viola el not-null de id. Generamos el id aca.
+      row.id = crypto.randomUUID();
     }
 
     const priceFields = [
