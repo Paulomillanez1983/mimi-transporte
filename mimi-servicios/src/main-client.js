@@ -88,7 +88,7 @@ import {
   state,
   subscribe
 } from "./state/app-state.js";
-import { renderClientScreen } from "./ui/render-client.js?v=2026.05.19.7";
+import { renderClientScreen } from "./ui/render-client.js?v=2026.12.18.1";
 import { cancelPayment, createPaymentIntent, getPaymentStatus } from "./payments/payment-api.js";
 import {
   detectDefaultCountry,

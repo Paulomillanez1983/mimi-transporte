@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
-type SupabaseAdmin = ReturnType<typeof createClient>;
+type SupabaseAdmin = any;
 
 type PushNotificationInput = {
   userId: string;
@@ -18,6 +18,7 @@ type FirebaseServiceAccount = {
 };
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+const PUBLIC_ASSET_ORIGIN = "https://mimigo.com.ar";
 
 function toPushData(data: Record<string, unknown>) {
   return Object.fromEntries(
@@ -125,13 +126,39 @@ async function sendPushMessage(
   const targetUrl = String(payload.url || "");
   const isProviderTarget = targetUrl.includes("prestador");
   const defaultIcon = isProviderTarget
-    ? "/mimi-servicios/assets/icons/mimigo-partners-icon-192.png"
-    : "/mimi-servicios/assets/icons/mimigo-client-icon-192.png";
+    ? `${PUBLIC_ASSET_ORIGIN}/mimi-servicios/assets/icons/mimigo-pro-icon-v10-192.png`
+    : `${PUBLIC_ASSET_ORIGIN}/mimi-servicios/assets/icons/mimigo-client-icon-v10-192.png`;
   const defaultBadge = isProviderTarget
-    ? "/mimi-servicios/assets/icons/mimigo-partners-icon-32.png"
-    : "/mimi-servicios/assets/icons/mimigo-client-icon-32.png";
+    ? `${PUBLIC_ASSET_ORIGIN}/mimi-servicios/assets/icons/mimigo-pro-badge-v10-96.png`
+    : `${PUBLIC_ASSET_ORIGIN}/mimi-servicios/assets/icons/mimigo-client-badge-v10-96.png`;
   const icon = String(payload.icon || defaultIcon);
   const badge = String(payload.badge || defaultBadge);
+  const challengeId = String(payload.challenge_id || "");
+  const isKycAlert = String(payload.type || "") === "PROVIDER_KYC_REVIEW" || String(payload.kyc_alert || "") === "1";
+  const webpushNotification: Record<string, unknown> = {
+    title,
+    body,
+    icon,
+    badge,
+    tag,
+    renotify: true,
+    silent: false,
+    vibrate: isKycAlert ? [220, 80, 220, 80, 320] : [180, 80, 180],
+    requireInteraction: Boolean(isKycAlert || challengeId),
+    data: toPushData(payload),
+  };
+
+  if (challengeId) {
+    webpushNotification.actions = [
+      { action: "approve", title: "Si, soy yo" },
+      { action: "reject", title: "No fui yo" },
+    ];
+    webpushNotification.requireInteraction = true;
+  } else if (isKycAlert) {
+    webpushNotification.actions = [
+      { action: "open", title: "Revisar" },
+    ];
+  }
 
   if (serviceAccount) {
     const accessToken = await firebaseAccessToken(serviceAccount);
@@ -153,20 +180,14 @@ async function sendPushMessage(
               notification: {
                 sound: "default",
                 channel_id: "mimi_services",
+                notification_priority: "PRIORITY_HIGH",
               },
             },
             webpush: {
               headers: { Urgency: "high" },
-              notification: {
-                title,
-                body,
-                icon,
-                badge,
-                tag,
-                renotify: true,
-              },
+              notification: webpushNotification,
               fcm_options: {
-                link: String(payload.url || "/mimi-servicios/cliente.html"),
+                link: String(payload.url || "/servicios"),
               },
             },
           },
@@ -227,12 +248,79 @@ export async function dispatchPushDeliveries(
       .not("push_token", "is", null);
 
     if (error) throw error;
-    if (!devices?.length) return;
+
+    const targetRole = String(payload.url || "").includes("prestador") || String(payload.role || "") === "provider"
+      ? "provider"
+      : "client";
+    const roleAliases = targetRole === "provider"
+      ? ["provider", "prestador"]
+      : ["client", "cliente"];
+
+    let deliveryTargets: Array<Record<string, unknown>> = devices || [];
+    if (!deliveryTargets.length) {
+      const { data: tokenRows, error: tokenError } = await admin
+        .from("push_tokens")
+        .select("token,platform,rol")
+        .eq("user_id", userId)
+        .eq("active", true)
+        .in("rol", roleAliases)
+        .not("token", "is", null)
+        .neq("token", "[object Object]")
+        .order("last_seen_at", { ascending: false })
+        .order("updated_at", { ascending: false })
+        .limit(5);
+      if (tokenError) throw tokenError;
+
+      let legacyTokenRows = tokenRows || [];
+      if (!legacyTokenRows.length) {
+        const { data: anyTokenRows, error: anyTokenError } = await admin
+          .from("push_tokens")
+          .select("token,platform,rol")
+          .eq("user_id", userId)
+          .eq("active", true)
+          .not("token", "is", null)
+          .neq("token", "[object Object]")
+          .order("last_seen_at", { ascending: false })
+          .order("updated_at", { ascending: false })
+          .limit(5);
+        if (anyTokenError) throw anyTokenError;
+        legacyTokenRows = anyTokenRows || [];
+      }
+
+      deliveryTargets = legacyTokenRows.map((row: Record<string, unknown>) => ({
+        id: null,
+        push_token: row.token,
+        platform: row.platform || "web",
+      }));
+    }
+
+    const seenTokens = new Set<string>();
+    const uniqueDevices: Array<Record<string, unknown> & { push_token: string }> = deliveryTargets
+      .map((device: Record<string, unknown>) => ({
+        ...device,
+        push_token: String(device.push_token || "").trim(),
+      }))
+      .filter((device) => {
+        if (!device.push_token || device.push_token === "[object Object]" || seenTokens.has(device.push_token)) return false;
+        seenTokens.add(device.push_token);
+        return true;
+      });
+
+    if (!uniqueDevices.length) {
+      await admin
+        .from("svc_notifications")
+        .update({
+          delivery_status: "NO_DEVICE",
+          delivered_at: null,
+        })
+        .eq("id", notification.id);
+      return;
+    }
 
     let sent = 0;
     let failed = 0;
 
-    for (const device of devices) {
+    for (const device of uniqueDevices) {
       const token = String(device.push_token || "").trim();
       if (!token) continue;
 
@@ -250,11 +338,32 @@ export async function dispatchPushDeliveries(
         status = "FAILED";
         failed += 1;
         errorMessage = sendError instanceof Error ? sendError.message : "push_send_failed";
+        const invalidToken = /registration token is not|UNREGISTERED|unregistered|invalid registration|not a valid FCM/i.test(errorMessage);
+        if (invalidToken && device.id) {
+          await admin
+            .from("svc_user_devices")
+            .update({
+              active: false,
+              notifications_enabled: false,
+              push_token: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", device.id);
+        }
+        if (invalidToken) {
+          await admin
+            .from("push_tokens")
+            .update({
+              active: false,
+              last_seen_at: new Date().toISOString(),
+            })
+            .eq("token", token);
+        }
       }
 
       await admin.from("svc_notification_deliveries").insert({
         notification_id: notification.id,
-        user_device_id: device.id,
+        user_device_id: device.id || null,
         channel: "PUSH",
         status,
         provider_message_id: providerMessageId,
@@ -267,7 +376,7 @@ export async function dispatchPushDeliveries(
     await admin
       .from("svc_notifications")
       .update({
-        delivery_status: sent === devices.length ? "SENT" : sent > 0 ? "PARTIAL" : failed > 0 ? "FAILED" : "PENDING",
+        delivery_status: sent === uniqueDevices.length ? "SENT" : sent > 0 ? "PARTIAL" : failed > 0 ? "FAILED" : "PENDING",
         delivered_at: sent > 0 ? new Date().toISOString() : null,
       })
       .eq("id", notification.id);
@@ -309,5 +418,11 @@ export async function createUserNotificationWithPush(
     ...dataJson,
   });
 
-  return notification;
+  const { data: refreshed } = await admin
+    .from("svc_notifications")
+    .select("*")
+    .eq("id", notification.id)
+    .maybeSingle();
+
+  return refreshed ?? notification;
 }

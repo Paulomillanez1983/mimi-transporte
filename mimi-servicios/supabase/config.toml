@@ -1,0 +1,5 @@
+project_id = "mimi-transporte"
+
+[functions.payment-webhook]
+verify_jwt = false
+

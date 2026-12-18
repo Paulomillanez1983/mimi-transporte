@@ -1268,8 +1268,8 @@ function renderFinancialPanel(state) {
   const paymentCopy = (() => {
     if (!payment?.id && !paymentRequired) {
       return {
-        label: "Sin pago requerido ahora",
-        helper: "Si el prestador necesita presupuestar, el pago aparece cuando haya una propuesta aceptada.",
+        label: "Pago directo al prestador",
+        helper: "Pagás al prestador al finalizar (efectivo o transferencia). El total ya incluye el 40% de servicio MIMIGO.",
         tone: "pending"
       };
     }
@@ -1306,7 +1306,7 @@ function renderFinancialPanel(state) {
     }
     if (paymentStatus === "PENDING" || paymentStatus === "CHECKOUT_CREATED") {
       return {
-        label: paymentStatus === "CHECKOUT_CREATED" ? "Pago requerido para confirmar" : "Pago pendiente",
+        label: paymentStatus === "CHECKOUT_CREATED" ? "Pago pendiente (opcional)" : "Pago pendiente",
         helper: payment?.sync_warning
           ? "Estamos verificando el pago. Todavía no recibimos confirmación de Mercado Pago."
           : "Abri el checkout o cancela la solicitud si no queres continuar.",
@@ -1336,11 +1336,11 @@ function renderFinancialPanel(state) {
         <b>${currency(total)}</b>
       </summary>
       <div class="summary-metrics payment-metrics">
-        <div class="metric"><span>Total a pagar</span><strong>${currency(total)}</strong></div>
+        <div class="metric"><span>Total a pagar al prestador</span><strong>${currency(total)}</strong></div>
         <div class="metric"><span>Moneda</span><strong>${escapeHtml(request.currency ?? payment?.currency ?? escrow?.currency ?? "ARS")}</strong></div>
         <div class="metric"><span>Estado</span><strong>${escapeHtml(paymentCopy.label)}</strong></div>
       </div>
-      <p class="muted payment-note">${paymentStatus === "APPROVED" ? "Pago confirmado por Mercado Pago. El servicio lo presta un proveedor independiente." : "El pago es requerido para confirmar la solicitud. Si no queres continuar, podes cancelar la solicitud antes de pagar."}</p>
+      <p class="muted payment-note">${paymentStatus === "APPROVED" ? "Pago confirmado por Mercado Pago. El servicio lo presta un proveedor independiente." : "El pago se hace directo al prestador al finalizar el servicio (efectivo o transferencia). El total incluye el 40% de servicio MIMIGO."}</p>
       <div class="chip-row">
         <span class="inline-chip payment-chip-${escapeHtml(paymentCopy.tone)}">${escapeHtml(paymentCopy.label)}</span>
         ${paymentCopy.canCreate ? `<button class="btn-primary" type="button" data-payment-action="create">Reintentar pago</button>` : ""}
