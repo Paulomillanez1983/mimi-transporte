@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.18.13";
+const MIMI_PROVIDER_BUILD = "2026.12.18.14";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -6577,6 +6577,7 @@ for (const category of availableCategories) {
 
 guideProviderStep(kind) {
     const isPrice = kind === "price";
+    try { window.__mimiWizardGo?.(isPrice ? "precio" : "rubro"); } catch (_e) {}
     const details = document.querySelector(isPrice ? "details.provider-flow-step-details" : "details.provider-flow-step-ai");
     if (details) {
       details.open = true;
