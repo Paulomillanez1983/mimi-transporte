@@ -199,6 +199,19 @@ serve(async (req) => {
         .maybeSingle(),
     ]);
 
+    // Enfermeria: solo prestadores con matricula verificada manualmente por un admin.
+    if (String(category?.code || "").toUpperCase() === "ENFERMERIA") {
+      const { data: verifiedLicense } = await admin
+        .from("svc_provider_licenses")
+        .select("id")
+        .eq("provider_id", providerId)
+        .eq("license_type", "ENFERMERIA")
+        .eq("status", "VERIFIED")
+        .limit(1)
+        .maybeSingle();
+      if (!verifiedLicense) return json({ ok: false, error: "provider_license_required" }, 403);
+    }
+
     if (!offering && !pricing) return json({ ok: false, error: "provider_pricing_not_found" }, 400);
 
     // Auto-cleanup: cancelar requests vencidos del mismo cliente (deadline pasó pero

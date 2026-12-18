@@ -175,6 +175,25 @@ async function requireUser(req: Request, supabaseUrl: string, anonKey: string) {
   return data.user;
 }
 
+async function filterLicensedProviders(admin: any, categoryId: string, list: any[]) {
+  try {
+    if (!list?.length) return list;
+    const { data: cat } = await admin.from("svc_categories").select("code").eq("id", categoryId).maybeSingle();
+    if (String(cat?.code || "").toUpperCase() !== "ENFERMERIA") return list;
+    const ids = list.map((p: any) => String(p.provider_id || p.id || "")).filter(Boolean);
+    const { data: verified } = await admin
+      .from("svc_provider_licenses")
+      .select("provider_id")
+      .eq("license_type", "ENFERMERIA")
+      .eq("status", "VERIFIED")
+      .in("provider_id", ids);
+    const ok = new Set((verified || []).map((l: any) => String(l.provider_id)));
+    return list.filter((p: any) => ok.has(String(p.provider_id || p.id || "")));
+  } catch (_e) {
+    return list;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders });
@@ -262,7 +281,8 @@ serve(async (req) => {
         .filter((provider) => provider.distance_km == null || Number(provider.distance_km) <= radiusKm)
         .slice(offset, offset + limit);
 
-      return json({ ok: true, providers: sortedRpcProviders, count: sortedRpcProviders.length, source: "rpc", page, sort_by: sortBy, radius_km: radiusKm });
+      const licensedRpc = await filterLicensedProviders(admin, categoryId, sortedRpcProviders);
+      return json({ ok: true, providers: licensedRpc, count: licensedRpc.length, source: "rpc", page, sort_by: sortBy, radius_km: radiusKm });
     }
 
     const { data: categoryLinks, error: categoryError } = await admin
@@ -395,7 +415,8 @@ serve(async (req) => {
 
     const sortedProviders = sortProviders(providers, sortBy).slice(offset, offset + limit);
 
-    return json({ ok: true, providers: sortedProviders, count: sortedProviders.length, source: "tables", page, sort_by: sortBy, radius_km: radiusKm });
+    const licensedProviders = await filterLicensedProviders(admin, categoryId, sortedProviders);
+    return json({ ok: true, providers: licensedProviders, count: licensedProviders.length, source: "tables", page, sort_by: sortBy, radius_km: radiusKm });
   } catch (error) {
     console.error("svc-search-providers error:", error);
     return json(
