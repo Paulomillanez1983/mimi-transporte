@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.18.12";
+const MIMI_PROVIDER_BUILD = "2026.12.18.13";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -6653,18 +6653,12 @@ guideProviderStep(kind) {
     actions.setLoading(false);
   };
 
-  actions.setLoading(true);
-  form?.classList?.add("is-saving");
-  form?.setAttribute?.("aria-busy", "true");
-  this.setButtonBusy(submitButton, true, "Guardando cambios...");
-
   const payload = this.collectProviderBusinessPayload(form);
 
   if (!payload.categories.length) {
     this.guideProviderStep("rubro");
     this.showToast("Paso 1: elegí el rubro de tu servicio y volvé a Guardar.", "warning");
-    await waitForSaveFeedback();
-    stopSaveFeedback();
+    this.setButtonBusy(submitButton, false);
     return;
   }
 
@@ -6683,25 +6677,27 @@ guideProviderStep(kind) {
   if (hasInvalidPricing) {
     this.guideProviderStep("price");
     this.showToast("Falta el precio (paso 2): cargá el Precio por hora y volvé a Guardar.", "warning");
-    await waitForSaveFeedback();
-    stopSaveFeedback();
+    this.setButtonBusy(submitButton, false);
     return;
   }
 
   if (payload.offerings.some((item) => !item.title || !item.categoryId)) {
     this.guideProviderStep("price");
     this.showToast("Paso 2: falta el nombre público del servicio o el rubro. Completalo y volvé a Guardar.", "warning");
-    await waitForSaveFeedback();
-    stopSaveFeedback();
+    this.setButtonBusy(submitButton, false);
     return;
   }
 
   if (!this.isProviderLegalAccepted()) {
     this.showToast("Aceptá las condiciones legales antes de publicar servicios", "warning");
-    await waitForSaveFeedback();
-    stopSaveFeedback();
+    this.setButtonBusy(submitButton, false);
     return;
   }
+
+  actions.setLoading(true);
+  form?.classList?.add("is-saving");
+  form?.setAttribute?.("aria-busy", "true");
+  this.setButtonBusy(submitButton, true, "Guardando cambios...");
 
   try {
     const wasEditing = Boolean(this.state?.provider?.editingOfferingId);
@@ -8241,6 +8237,8 @@ toggleProviderSuggestion(source = null) {
 
 revealProviderServiceDetails(form = document.getElementById("providerBusinessForm")) {
   window.setTimeout(() => {
+    const detailsWrap = form?.querySelector?.("details.provider-flow-step-details");
+    if (detailsWrap) detailsWrap.open = true;
     const details = form?.querySelector?.("#providerServiceDetails");
     const title = form?.querySelector?.("[name='offering:0:title']");
     this.scrollElementIntoView(details, { block: "start" });
