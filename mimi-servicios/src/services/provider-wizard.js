@@ -38,8 +38,15 @@ function getParts(form) {
 
 function validateStep(form, key) {
   if (key === "rubro") {
-    const picked = form.querySelectorAll("[data-provider-suggestion-card].is-selected").length;
-    if (!picked) return { ok: false, msg: "Primero tocá una tarjeta de rubro (por ejemplo Limpieza de casa) y después Siguiente." };
+    // La tarjeta puede perder la clase is-selected cuando el formulario se redibuja,
+    // pero la seleccion queda guardada en el form (categoryActive:* y offering:0:categoryId).
+    // Cualquiera de las tres señales vale como rubro elegido.
+    const selectedCards = form.querySelectorAll("[data-provider-suggestion-card].is-selected").length;
+    const checkedCategories = form.querySelectorAll("[name^='categoryActive:']:checked").length;
+    const hiddenCategoryId = String(form.querySelector("[name='offering:0:categoryId']")?.value || "").trim();
+    if (!selectedCards && !checkedCategories && !hiddenCategoryId) {
+      return { ok: false, msg: "Primero tocá una tarjeta de rubro (por ejemplo Limpieza de casa) y después Siguiente." };
+    }
     return { ok: true };
   }
   if (key === "precio") {
