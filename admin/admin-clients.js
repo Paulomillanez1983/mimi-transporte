@@ -51,7 +51,8 @@ function statusTone(status) {
 }
 
 function riskTone(score) {
-  const n = Number(score || 0);
+  const parsed = Number(score);
+  const n = Number.isFinite(parsed) ? parsed : 0;
   if (n >= 55) return "danger";
   if (n >= 30) return "warn";
   return "good";
@@ -198,10 +199,6 @@ class AdminClients {
 
   renderList() {
     if (!this.list) return;
-    if (this.loading) {
-      this.list.innerHTML = '<div class="admin-empty-state">Cargando clientes...</div>';
-      return;
-    }
     if (!this.clients.length) {
       this.list.innerHTML = '<div class="admin-empty-state">No hay clientes para este filtro.</div>';
       return;
@@ -211,7 +208,8 @@ class AdminClients {
         const name = client.full_name || client.email || "Sin nombre";
         const initials = String(name).trim().slice(0, 2).toUpperCase();
         const isActive = String(client.user_id) === String(this.selectedId);
-        const risk = Number(client.latest_risk_score ?? client.risk_score ?? 0);
+        const riskParsed = Number(client.latest_risk_score ?? client.risk_score ?? 0);
+        const risk = Number.isFinite(riskParsed) ? riskParsed : 0;
         return `
           <button type="button" class="client-review-card ${isActive ? "is-active" : ""}" data-client-id="${escapeHtml(client.user_id)}">
             <div class="client-review-head">
@@ -249,7 +247,8 @@ class AdminClients {
       this.detail.innerHTML = '<div class="financial-empty">Selecciona un cliente para ver su detalle.</div>';
       return;
     }
-    const risk = Number(client.latest_risk_score ?? client.risk_score ?? 0);
+    const riskParsed = Number(client.latest_risk_score ?? client.risk_score ?? 0);
+    const risk = Number.isFinite(riskParsed) ? riskParsed : 0;
     const flags = Array.isArray(client.risk_flags) ? client.risk_flags : [];
     const notes = Array.isArray(client.customer_admin_notes) ? client.customer_admin_notes : [];
     const actions = Array.isArray(client.customer_account_actions) ? client.customer_account_actions : [];
@@ -342,7 +341,9 @@ class AdminClients {
   async load({ keepSelection = false } = {}) {
     if (this.loading) return;
     this.loading = true;
-    this.renderList();
+    if (this.list && !this.clients.length) {
+      this.list.innerHTML = '<div class="admin-empty-state">Cargando clientes...</div>';
+    }
     try {
       const result = await this.invokeAdminFunction("admin-list-clients", {
         status: this.activeFilter,
@@ -378,6 +379,7 @@ class AdminClients {
       if (this.detail) this.detail.innerHTML = '<div class="financial-empty">El detalle queda disponible cuando la lista vuelva a cargar.</div>';
     } finally {
       this.loading = false;
+      this.renderList();
       this.renderPagination();
     }
   }

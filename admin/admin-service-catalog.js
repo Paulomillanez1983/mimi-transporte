@@ -86,7 +86,7 @@ class AdminServiceCatalog {
         client.from("svc_service_template_versions").select("*").order("created_at", { ascending: false }).limit(500),
         client.from("svc_feature_flags").select("*").order("key", { ascending: true }).limit(200),
         client.from("svc_regulated_service_requirements").select("*").order("created_at", { ascending: false }).limit(500),
-        client.from("svc_service_discovery_events").select("*").order("created_at", { ascending: false }).limit(100)
+        client.from("svc_category_discovery_events").select("id,extracted_label,normalized_query,query,action,actor_type,source_context,confidence,created_at").order("created_at", { ascending: false }).limit(100)
       ]);
       const firstError = [templates, versions, flags, regulated, discovery].map((r) => r.error).find(Boolean);
       if (firstError) throw firstError;
@@ -283,9 +283,9 @@ class AdminServiceCatalog {
           .map(
             (d) => `
         <div class="catalog-compact-row">
-          <strong>${escapeHtml(d.suggested_service_name || d.suggested_category_name || "Rubro sugerido")}</strong>
-          <span class="client-badge ${d.status === "pending" ? "warn" : ""}">${escapeHtml(d.status || "pendiente")}</span>
-          <small>${escapeHtml(String(d.raw_text || "").slice(0, 80))} - ${escapeHtml(formatDate(d.created_at))}</small>
+          <strong>${escapeHtml(d.extracted_label || d.normalized_query || d.query || "Consulta sin etiqueta")}</strong>
+          <span class="client-badge">${escapeHtml(d.action || d.actor_type || "evento")}</span>
+          <small>${escapeHtml(String(d.query || "").slice(0, 80))} - ${escapeHtml(formatDate(d.created_at))}</small>
         </div>`
           )
           .join("")

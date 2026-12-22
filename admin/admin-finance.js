@@ -616,7 +616,7 @@ async function manualVerifyProviderPayoutAccount(form) {
 
 async function loadProviderPayoutAccountReviews() {
   if (!providerPayoutAccountsRefreshBtn) return;
-  const original = providerPayoutAccountsRefreshBtn.textContent;
+  const original = providerPayoutAccountsRefreshBtn.dataset.label || (providerPayoutAccountsRefreshBtn.dataset.label = providerPayoutAccountsRefreshBtn.textContent.trim() || "Recargar");
   providerPayoutAccountsRefreshBtn.disabled = true;
   providerPayoutAccountsRefreshBtn.textContent = "Cargando...";
 
@@ -671,7 +671,7 @@ async function reviewProviderPayoutAccount(accountId, decision) {
 
 async function loadPaymentProviderConfig() {
   if (!paymentProviderRefreshBtn) return;
-  const original = paymentProviderRefreshBtn.textContent;
+  const original = paymentProviderRefreshBtn.dataset.label || (paymentProviderRefreshBtn.dataset.label = paymentProviderRefreshBtn.textContent.trim() || "Recargar");
   paymentProviderRefreshBtn.disabled = true;
   paymentProviderRefreshBtn.textContent = "Cargando...";
 
@@ -807,6 +807,12 @@ async function loadFinancialDashboard() {
   } finally {
     refreshBtn.disabled = false;
     refreshBtn.textContent = "Recargar";
+    // Si dos cargas se solapan, los botones de abajo pueden quedar en "Cargando...": se normalizan.
+    [paymentProviderRefreshBtn, providerPayoutAccountsRefreshBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = false;
+      btn.textContent = btn.dataset.label || "Recargar";
+    });
   }
 }
 
