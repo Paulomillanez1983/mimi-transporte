@@ -674,17 +674,17 @@ button {
 }
 
 .category-chip {
-  width: 112px;
-  min-width: 112px;
-  min-height: 82px;
+  width: 148px;
+  min-width: 148px;
+  min-height: 108px;
   flex: 0 0 auto;
   border: 2px solid var(--client-border);
   border-radius: 14px;
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 3px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 14px 10px 10px;
   color: var(--client-muted);
   background: #fff;
   position: relative;
@@ -728,10 +728,12 @@ button {
   color: inherit;
   width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 13px;
   font-weight: 900;
-  white-space: nowrap;
+  line-height: 1.15;
   text-align: center;
 }
 
@@ -739,12 +741,12 @@ button {
   width: 100%;
   display: -webkit-box;
   overflow: hidden;
-  color: #94a3b8;
-  font-size: 8px;
-  font-weight: 700;
+  color: #64748b;
+  font-size: 10.5px;
+  font-weight: 600;
   line-height: 1.25;
   text-align: center;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 
@@ -764,12 +766,26 @@ button {
   position: absolute;
   top: 6px;
   right: 6px;
-  padding: 3px 6px;
+  padding: 3px 7px;
   border-radius: 999px;
   color: #065f46;
   background: #d1fae5;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 900;
+}
+
+.category-chip.is-selected .category-popular-badge {
+  display: none;
+}
+
+.suggestion-hint {
+  border: 1px dashed var(--client-border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  color: var(--client-muted);
+  background: #f8fafc;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .category-chip.is-selected span,

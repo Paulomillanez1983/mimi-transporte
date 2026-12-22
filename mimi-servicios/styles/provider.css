@@ -23796,3 +23796,8 @@ body.provider-authenticated .offer-glass {
   margin-top: 2px;
 }
 
+
+/* mimi-close-btn-beside-bell: la X de cerrar ya no tapa la campana de notificaciones */
+body.provider-authenticated[data-provider-sheet="expanded"] .sheet-close-btn {
+  right: 68px !important;
+}

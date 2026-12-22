@@ -1,6 +1,6 @@
 {
   "client": {
-    "version": "2026.12.22.1",
+    "version": "2026.12.22.2",
     "min_supported_version": "2026.05.13.8",
     "critical": false,
     "force_update": false,
@@ -8,7 +8,7 @@
     "message": "Direcciones mas agiles: sugerencias sin errores y aviso cuando falta iniciar sesion."
   },
   "provider": {
-    "version": "2026.12.18.18",
+    "version": "2026.12.22.1",
     "min_supported_version": "2026.05.14.11",
     "critical": true,
     "force_update": false,
