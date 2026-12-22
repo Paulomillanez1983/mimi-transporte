@@ -113,6 +113,26 @@ serve(async (req) => {
       .eq("id", attempt.id);
     if (updateAttemptError) throw updateAttemptError;
 
+    // Flujo "con que cuenta esta registrado mi numero": el codigo solo confirma que quien
+    // pregunta tiene el telefono. No se toca el perfil de esta cuenta; se le informa el
+    // email (enmascarado) de la cuenta duena del numero.
+    if (String((attempt as { metadata_json?: { purpose?: string } }).metadata_json?.purpose || "") === "owner_hint") {
+      const ownerEmail = await findVerifiedPhoneOwnerEmail(admin, phoneNumber, user.id);
+      await auditPhoneEvent(admin, {
+        userId: user.id,
+        eventType: "client_phone_owner_hint",
+        entityId: attempt.id,
+        req,
+        metadata: { found: Boolean(ownerEmail) },
+      });
+      return json({
+        ok: true,
+        owner_hint: true,
+        owner_email_masked: maskEmailAddress(ownerEmail),
+        correlation_id: correlationId,
+      });
+    }
+
     const { data: profile, error: profileError } = await admin
       .from("svc_client_profiles")
       .upsert({
@@ -206,3 +226,58 @@ serve(async (req) => {
     return json({ ok: false, error: message, correlation_id: correlationId }, status);
   }
 });
+
+// --- Owner hint helpers (con que email esta registrado el telefono) ---
+async function findVerifiedPhoneOwnerEmail(admin: any, phoneNumber: string, excludeUserId: string) {
+  try {
+    const { data: rows } = await admin
+      .from("svc_client_profiles")
+      .select("user_id,email")
+      .eq("phone_number", phoneNumber)
+      .eq("phone_verified", true)
+      .neq("user_id", excludeUserId)
+      .limit(1);
+    const row = (rows || [])[0] as { user_id?: string; email?: string | null } | undefined;
+    if (row) {
+      const direct = String(row.email || "").trim();
+      if (direct) return direct;
+      if (row.user_id) {
+        const { data } = await admin.auth.admin.getUserById(row.user_id);
+        const email = String(data?.user?.email || "").trim();
+        if (email) return email;
+      }
+    }
+
+    const { data: providerRows } = await admin
+      .from("svc_provider_profiles")
+      .select("provider_id")
+      .eq("phone_number", phoneNumber)
+      .eq("phone_verified", true)
+      .limit(3);
+    for (const providerRow of providerRows || []) {
+      const { data: provider } = await admin
+        .from("svc_providers")
+        .select("user_id,email")
+        .eq("id", providerRow.provider_id)
+        .maybeSingle();
+      const directEmail = String(provider?.email || "").trim();
+      if (directEmail) return directEmail;
+      if (provider?.user_id) {
+        const { data } = await admin.auth.admin.getUserById(provider.user_id);
+        const email = String(data?.user?.email || "").trim();
+        if (email) return email;
+      }
+    }
+  } catch (_error) {
+    return "";
+  }
+  return "";
+}
+
+function maskEmailAddress(email: string) {
+  const value = String(email || "").trim().toLowerCase();
+  if (!value || !value.includes("@")) return "";
+  const [local, domain] = value.split("@");
+  const visible = local.slice(0, Math.min(3, Math.max(1, local.length - 1)));
+  return `${visible}***@${domain}`;
+}

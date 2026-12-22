@@ -1,6 +1,6 @@
 {
   "client": {
-    "version": "2026.12.23.2",
+    "version": "2026.12.23.3",
     "min_supported_version": "2026.05.13.8",
     "critical": false,
     "force_update": false,
@@ -13,7 +13,7 @@
     "critical": true,
     "force_update": false,
     "icon_revision": "mimigo-status-badge-v11",
-    "message": "Verificación de teléfono: si el número ya está registrado con tu mismo email, se envía el código y podés verificar número e identidad."
+    "message": "Verificación de teléfono: si el número ya está registrado con tu mismo email, se envía el código; si es de otra cuenta, te enviamos un código para mostrarte con qué email está registrado."
   },
   "admin": {
     "version": "2026.05.15.enterprise.5",

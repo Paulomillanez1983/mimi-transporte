@@ -42,15 +42,17 @@ serve(async (req) => {
 
     if (duplicateError) throw duplicateError;
     const duplicate = (duplicateRows || [])[0] ?? null;
+    let ownerHint = false;
     if (duplicate) {
-      // Numero ya verificado en otra cuenta: si el email registrado con ese numero coincide
-      // con el email de esta sesion, es la misma persona -> se envia el codigo igual para que
-      // verifique su numero (y luego su identidad). Si no coincide, se bloquea.
+      // Numero ya verificado en otra cuenta:
+      //  - si el email registrado con ese numero coincide con el de la sesion, es la misma
+      //    persona -> se envia el codigo igual y puede verificar su numero (y su identidad).
+      //  - si NO coincide, en vez de bloquear en seco se envia un codigo al telefono para
+      //    decirle (solo a quien tiene el telefono) con que email esta registrado.
       const duplicateEmail = String((duplicate as { email?: string | null }).email || "").trim().toLowerCase();
       const currentEmail = String(user.email || "").trim().toLowerCase();
-      if (!duplicateEmail || !currentEmail || duplicateEmail !== currentEmail) {
-        return json({ ok: false, error: "phone_already_used", correlation_id: correlationId }, 409);
-      }
+      const sameOwnerEmail = Boolean(duplicateEmail && currentEmail && duplicateEmail === currentEmail);
+      ownerHint = !sameOwnerEmail;
     }
 
     const oneMinuteAgo = new Date(Date.now() - 60_000).toISOString();
@@ -73,6 +75,17 @@ serve(async (req) => {
       .gte("created_at", tenMinutesAgo);
     if (windowError) throw windowError;
     if ((recentWindowCount || 0) >= 5) {
+      return json({ ok: false, error: "otp_rate_limited", retry_after_seconds: 600, correlation_id: correlationId }, 429);
+    }
+
+    // Tope por telefono (cualquier cuenta): evita spamear SMS a un numero ajeno.
+    const { count: phoneWindowCount, error: phoneWindowError } = await admin
+      .from("svc_phone_verification_attempts")
+      .select("id", { count: "exact", head: true })
+      .eq("phone_number", phoneNumber)
+      .gte("created_at", tenMinutesAgo);
+    if (phoneWindowError) throw phoneWindowError;
+    if ((phoneWindowCount || 0) >= 3) {
       return json({ ok: false, error: "otp_rate_limited", retry_after_seconds: 600, correlation_id: correlationId }, 429);
     }
 
@@ -111,6 +124,7 @@ serve(async (req) => {
         metadata_json: {
           country_iso: countryIso,
           source: "mimi_servicios_client",
+          purpose: ownerHint ? "owner_hint" : "verify_own_phone",
         },
       })
       .select("id")
@@ -169,7 +183,8 @@ serve(async (req) => {
       attempt_id: attempt.id,
       masked_phone: maskPhone(phoneNumber),
       expires_at: expiresAt,
-      same_email_owner: Boolean(duplicate),
+      same_email_owner: Boolean(duplicate) && !ownerHint,
+      owner_hint: ownerHint,
       correlation_id: correlationId,
     });
   } catch (error) {

@@ -119,7 +119,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.23.2";
+const MIMI_CLIENT_BUILD = "2026.12.23.3";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;
@@ -5387,6 +5387,16 @@ async function openVerifiedPhoneCollectModal(
       setStatus(fallbackCopy(response), "neutral");
       return;
     }
+    if (response?.owner_hint === true) {
+      pendingVerification.attemptId = response?.attempt_id || response?.attemptId || null;
+      pendingVerification.channel = response?.channel || "sms";
+      pendingVerification.ownerHint = true;
+      if (otpTarget) otpTarget.textContent = response?.masked_phone || pendingVerification.phoneNumber;
+      setStep("otp");
+      if (copy) copy.textContent = "Ese número ya está registrado con otra cuenta. Te enviamos un código por SMS para mostrarte con qué email está registrado.";
+      setStatus("Ingresá el código que te llegó por SMS para ver con qué email está registrado este número.", "success");
+      return;
+    }
     if (response?.already_verified === true) {
       patchState("session.userPhone", pendingVerification.phoneNumber);
       patchState("session.userPhoneCountryCode", pendingVerification.countryCode);
@@ -5417,6 +5427,21 @@ async function openVerifiedPhoneCollectModal(
       phoneNumber: pendingVerification?.phoneNumber,
       code
     });
+    if (response?.owner_hint === true) {
+      const maskedEmail = String(response?.owner_email_masked || "").trim();
+      setStatus(maskedEmail
+        ? `Este número está registrado con la cuenta ${maskedEmail}. Ingresá con ese email para usar este número.`
+        : "Este número está registrado en otra cuenta. Ingresá con el email de esa cuenta.", "neutral");
+      otpInput.value = "";
+      fallbackActions.innerHTML = `
+        <div class="phone-fallback-action-row">
+          <button type="button" class="phone-fallback-btn is-primary" data-phone-fallback="done">Entendido</button>
+        </div>
+      `;
+      fallbackActions.hidden = false;
+      return;
+    }
+
     const profile = response?.profile ?? null;
 
     patchState("session.clientProfileId", profile?.id ?? state.session.clientProfileId ?? null);
