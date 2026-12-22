@@ -226,7 +226,7 @@ export async function touchDeviceTrust(
 
   const { data, error } = await admin
     .from("auth_device_trust")
-    .upsert(payload, { onConflict: "user_id,device_id", ignoreDuplicates: false })
+    .upsert(payload, { onConflict: "user_id,actor_role,device_id", ignoreDuplicates: false })
     .select("*")
     .single();
   if (error) throw error;
@@ -392,14 +392,16 @@ export async function createOtpAttemptAndSend(
   },
 ) {
   const duplicate = await findDuplicateVerifiedPhone(admin, input.context, input.phoneNumber);
+  let ownerHint = false;
   if (duplicate) {
-    // Si el numero ya esta verificado en otra cuenta pero el email registrado con ese
-    // numero coincide con el email de la sesion actual, es el mismo dueno: dejamos
-    // enviar el codigo para que verifique el numero aca y luego su identidad.
+    // Numero ya verificado en otra cuenta:
+    //  - mismo email que la sesion actual -> misma persona: se envia el codigo y puede
+    //    verificar su numero (y luego su identidad).
+    //  - email distinto -> no se bloquea en seco: se envia el codigo igual y, tras
+    //    validarlo, se muestra (enmascarado) el email de la cuenta duena del numero.
+    //    Solo puede verlo quien tiene el telefono.
     const sameEmailOwner = await duplicatePhoneSharesEmail(admin, input.context, duplicate);
-    if (!sameEmailOwner) {
-      return { ok: false, error: "phone_already_used", status: 409 };
-    }
+    ownerHint = !sameEmailOwner;
   }
 
   const reusable = await findReusableAttempt(admin, {
@@ -416,6 +418,7 @@ export async function createOtpAttemptAndSend(
       masked_phone: maskPhone(input.phoneNumber),
       expires_at: reusable.expires_at,
       channel: reusable.channel,
+      owner_hint: ownerHint,
     };
   }
 
@@ -458,6 +461,7 @@ export async function createOtpAttemptAndSend(
         risk_reasons: input.risk.reasons,
         app_version: input.device.appVersion,
         platform: input.device.platform,
+        owner_hint: ownerHint,
       },
     })
     .select("id")
@@ -508,6 +512,7 @@ export async function createOtpAttemptAndSend(
     masked_phone: maskPhone(input.phoneNumber),
     expires_at: expiresAt,
     channel: finalChannel,
+    owner_hint: ownerHint,
   };
 }
 
@@ -571,6 +576,26 @@ export async function verifyOtpAndTrustDevice(
   await admin.from("svc_phone_verification_attempts")
     .update({ status: "approved", attempts: nextAttempts, verified_at: nowIso, reason: null })
     .eq("id", attempt.id);
+
+  // Flujo "con que cuenta esta registrado mi numero": el codigo solo confirma que quien
+  // pregunta tiene el telefono. No se toca el perfil ni se fia el dispositivo: se devuelve
+  // el email (enmascarado) de la cuenta duena del numero.
+  const attemptMeta = ((attempt as { metadata_json?: Record<string, unknown> }).metadata_json || {}) as Record<string, unknown>;
+  if (attemptMeta.owner_hint === true) {
+    const ownerEmail = await findVerifiedPhoneOwnerEmailForOtp(admin, input.phoneNumber, input.context.user.id);
+    await auditPhoneEvent(admin, {
+      userId: input.context.user.id,
+      eventType: "client_phone_owner_hint",
+      entityId: attempt.id,
+      req: input.req,
+      metadata: { found: Boolean(ownerEmail), actor_role: input.context.actorRole },
+    });
+    return {
+      ok: true,
+      owner_hint: true,
+      owner_email_masked: maskEmailForOwnerHint(ownerEmail),
+    };
+  }
 
   const profile = await markProfilePhoneVerified(admin, input.context, {
     phoneNumber: input.phoneNumber,
@@ -717,7 +742,7 @@ export async function trustDevice(
         provider_id: context.providerId,
         source: "otp_verified",
       },
-    }, { onConflict: "user_id,device_id", ignoreDuplicates: false })
+    }, { onConflict: "user_id,actor_role,device_id", ignoreDuplicates: false })
     .select("*")
     .single();
   if (error) throw error;
@@ -922,4 +947,63 @@ function normalizeOptionalPhone(value: unknown) {
   } catch {
     return null;
   }
+}
+
+// --- Owner hint helpers: con que email esta registrado un telefono ---
+async function findVerifiedPhoneOwnerEmailForOtp(admin: SupabaseAdmin, phoneNumber: string, excludeUserId: string) {
+  try {
+    const { data: rows } = await admin
+      .from("svc_client_profiles")
+      .select("user_id,email")
+      .eq("phone_number", phoneNumber)
+      .eq("phone_verified", true)
+      .neq("user_id", excludeUserId)
+      .limit(1);
+    const row = (rows || [])[0] as { user_id?: string; email?: string | null } | undefined;
+    if (row) {
+      const direct = String(row.email || "").trim();
+      if (direct) return direct;
+      if (row.user_id) {
+        try {
+          const { data } = await admin.auth.admin.getUserById(row.user_id);
+          const email = String(data?.user?.email || "").trim();
+          if (email) return email;
+        } catch (_error) {}
+      }
+    }
+
+    const { data: providerRows } = await admin
+      .from("svc_provider_profiles")
+      .select("provider_id")
+      .eq("phone_number", phoneNumber)
+      .eq("phone_verified", true)
+      .limit(3);
+    for (const providerRow of providerRows || []) {
+      const { data: provider } = await admin
+        .from("svc_providers")
+        .select("user_id,email")
+        .eq("id", (providerRow as { provider_id: string }).provider_id)
+        .maybeSingle();
+      const directEmail = String(provider?.email || "").trim();
+      if (directEmail) return directEmail;
+      if (provider?.user_id) {
+        try {
+          const { data } = await admin.auth.admin.getUserById(provider.user_id);
+          const email = String(data?.user?.email || "").trim();
+          if (email) return email;
+        } catch (_error) {}
+      }
+    }
+  } catch (_error) {
+    return "";
+  }
+  return "";
+}
+
+function maskEmailForOwnerHint(email: string) {
+  const value = String(email || "").trim().toLowerCase();
+  if (!value || !value.includes("@")) return "";
+  const [local, domain] = value.split("@");
+  const visible = local.slice(0, Math.min(3, Math.max(1, local.length - 1)));
+  return `${visible}***@${domain}`;
 }

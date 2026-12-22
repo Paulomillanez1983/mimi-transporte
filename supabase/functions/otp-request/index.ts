@@ -104,7 +104,8 @@ serve(async (req) => {
       correlation_id: correlationId,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unexpected_error";
+    const rawError = error as { message?: string; code?: string; details?: string; hint?: string } | null;
+    const message = error instanceof Error ? error.message : (rawError?.message || rawError?.code || "unexpected_error");
     phoneLog("enterprise_otp_request_failed", { correlation_id: correlationId, error: message });
     const status =
       message === "AUTH_REQUIRED" ? 401 :
