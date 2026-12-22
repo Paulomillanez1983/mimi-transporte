@@ -32,7 +32,7 @@ check("package exposes wallet payout contract QA", /qa:provider-wallet-payout-co
 
 check("provider dashboard reads provider wallet snapshot", /from\("provider_wallets"\)/.test(content.serviceApi) && /PROVIDER_WALLET_SAFE_SELECT/.test(content.serviceApi));
 check("provider dashboard fallback sums provider price, not customer total", /provider_price_snapshot/.test(content.serviceApi) && !/acc \+ Number\(item\.total_price_snapshot/.test(content.serviceApi));
-check("provider wallet UI shows payout hold and available balance", /payoutHoldBalance/.test(content.renderProvider) && /availableBalance/.test(content.renderProvider));
+check("provider wallet UI shows available and pending balance", /availableBalance/.test(content.renderProvider) && /pendingBalance/.test(content.renderProvider));
 check("provider wallet UI avoids promising automatic real payout", /Payout real todavia desactivado/.test(content.renderProvider));
 
 check("migration overrides provider visible wallet recompute", /create or replace function public\.financial_recompute_provider_wallet_foundation/.test(content.migration));

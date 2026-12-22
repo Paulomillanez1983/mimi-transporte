@@ -34,7 +34,7 @@ import {
   submitServiceReview,
   updateRequestStatus,
   verifyClientPhoneCode
-} from "./services/service-api.js?v=2026.05.19.7";
+} from "./services/service-api.js?v=2026.12.22.4";
 import {
   buscarDireccionServicio,
   guardarFeedbackGeocodingServicio,
@@ -119,7 +119,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.22.3";
+const MIMI_CLIENT_BUILD = "2026.12.22.4";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;

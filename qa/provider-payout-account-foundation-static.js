@@ -43,7 +43,7 @@ function escapeRegExp(value) {
 }
 
 function hasProviderTabOrder(text) {
-  return /data-tab="now"[\s\S]*data-tab="scheduled"[\s\S]*data-tab="wallet"[\s\S]*data-tab="pricing"[\s\S]*data-tab="account"/.test(text);
+  return /data-tab="now"[\s\S]*data-tab="wallet"[\s\S]*data-tab="scheduled"[\s\S]*data-tab="pricing"[\s\S]*data-tab="account"/.test(text);
 }
 
 const providerBuild = content.providerMain.match(/const MIMI_PROVIDER_BUILD = "([^"]+)"/)?.[1] || "";
@@ -83,12 +83,12 @@ check("admin payout function does not activate real payout", /payout_real_enable
 
 check("provider menu labels Wallet", /id="linkEarnings"[\s\S]*<span>Wallet<\/span>/.test(content.providerHtml) && /drawer-stat-label">Wallet/.test(content.providerHtml));
 check("provider sheet exposes dedicated wallet tab", /data-tab="wallet"[\s\S]*Wallet/.test(content.providerHtml) && /id="tabWallet"/.test(content.providerHtml));
-check("public provider route exposes dedicated wallet tab", /data-tab="wallet"[\s\S]*Wallet/.test(content.publicProviderHtml) && /id="tabWallet"/.test(content.publicProviderHtml));
+check("public provider route redirects to the provider panel", /mimi-servicios\/prestador\.html/.test(content.publicProviderHtml) && /window\.location\.replace\(/.test(content.publicProviderHtml));
 check("provider tabs keep expected order", hasProviderTabOrder(content.providerHtml));
-check("public provider tabs keep expected order", hasProviderTabOrder(content.publicProviderHtml));
+check("public provider route keeps the partners manifest", /manifest-partners\.json/.test(content.publicProviderHtml));
 check("provider account support copy is simple", /MIMIGO soporte/.test(content.providerHtml) && /Contactarnos/.test(content.providerHtml) && !/soporte\/admin/.test(content.providerHtml));
-check("public provider account support copy is simple", /MIMIGO soporte/.test(content.publicProviderHtml) && /Contactarnos/.test(content.publicProviderHtml) && !/soporte\/admin/.test(content.publicProviderHtml));
-check("provider UI renders wallet panel", /provider-wallet-overview/.test(content.providerRender) && /Datos para recibir pagos/.test(content.providerRender));
+check("public provider route does not link to admin", !/soporte\/admin|admin-panel/.test(content.publicProviderHtml));
+check("provider UI renders wallet panel", /provider-wallet-shell/.test(content.providerRender) && /id="providerWalletOverview"/.test(content.providerRender) && /Carga un CBU, CVU o alias/.test(content.providerRender));
 check("provider UI has CBU CVU alias form", /name="cbu"/.test(content.providerRender) && /name="cvu"/.test(content.providerRender) && /name="alias"/.test(content.providerRender));
 check("provider UI text avoids payout promise", /Payout real todavia desactivado/.test(content.providerRender));
 check("provider API calls provider-payout-account", /provider-payout-account/.test(content.providerApi) && /submitProviderPayoutAccount/.test(content.providerApi));

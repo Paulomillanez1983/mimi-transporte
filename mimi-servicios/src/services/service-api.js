@@ -3401,8 +3401,10 @@ export async function getProviderDashboard(providerId) {
     }
   }
 
+  // Postpago 40%: el cliente paga total_price (tarifa + 40%); al prestador le queda su tarifa.
+  // Este fallback (cuando todavia no hay fila en provider_wallets) suma la tarifa del prestador.
   const recentEarnings = (completedRows ?? []).reduce(
-    (acc, item) => acc + Number(item.total_price_snapshot ?? 0),
+    (acc, item) => acc + Number(item.provider_price_snapshot ?? item.total_price_snapshot ?? 0),
     0
   );
   const earnings = Number(wallet?.lifetime_earnings ?? recentEarnings);

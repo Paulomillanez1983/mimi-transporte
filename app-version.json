@@ -1,6 +1,6 @@
 {
   "client": {
-    "version": "2026.12.22.3",
+    "version": "2026.12.22.4",
     "min_supported_version": "2026.05.13.8",
     "critical": false,
     "force_update": false,
@@ -8,7 +8,7 @@
     "message": "Rubros mas legibles, pedidos en seguimiento mas claros y textos corregidos."
   },
   "provider": {
-    "version": "2026.12.22.2",
+    "version": "2026.12.22.3",
     "min_supported_version": "2026.05.14.11",
     "critical": true,
     "force_update": false,
