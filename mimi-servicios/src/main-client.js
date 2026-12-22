@@ -88,7 +88,7 @@ import {
   state,
   subscribe
 } from "./state/app-state.js";
-import { renderClientScreen } from "./ui/render-client.js?v=2026.12.22.3";
+import { providerDetailMarkup, renderClientScreen } from "./ui/render-client.js?v=2026.12.23.1";
 import { cancelPayment, createPaymentIntent, getPaymentStatus } from "./payments/payment-api.js";
 import {
   detectDefaultCountry,
@@ -119,7 +119,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.22.4";
+const MIMI_CLIENT_BUILD = "2026.12.23.1";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;
@@ -330,6 +330,16 @@ function formatCurrency(value, currencyCode = "ARS") {
   }).format(Number(value ?? 0));
 }
 
+function formatDurationText(minutes) {
+  const safe = Number(minutes);
+  if (!Number.isFinite(safe) || safe <= 0) return "Por definir";
+  if (safe >= 60 && safe % 60 === 0) {
+    const hours = safe / 60;
+    return hours === 1 ? "1 hora" : `${hours} horas`;
+  }
+  return `${Math.round(safe)} min`;
+}
+
 function textFromProvider(provider) {
   return (
     provider?.displayName ||
@@ -465,6 +475,7 @@ function buildLocalPricing(provider, { requestedHours = 1, quantity = 1, basePri
     unit_name: unitName || null,
     unit_quantity: providerNeedsQuantity(provider, basePricing) ? safeQuantity : null,
     session_duration_minutes:
+      (model === "HOURLY" ? Math.round(safeHours * 60) : null) ??
       basePricing?.session_duration_minutes ??
       basePricing?.sessionDurationMinutes ??
       provider?.session_duration_minutes ??
@@ -771,8 +782,12 @@ function openRequestConfirmation(provider, initialPricing) {
   }
 
   if (sessionDuration) {
-    const minutes = Number(pricing?.session_duration_minutes ?? pricing?.sessionDurationMinutes ?? 0);
-    sessionDuration.textContent = minutes > 0 ? `${minutes} min` : "Por definir";
+    const pricingModel = String(pricing?.pricing_model || pricing?.pricingModel || "").toUpperCase();
+    let minutes = Number(pricing?.session_duration_minutes ?? pricing?.sessionDurationMinutes ?? 0);
+    if (!(minutes > 0) && pricingModel === "HOURLY") {
+      minutes = Math.round(requestedHoursForCurrentCategory() * 60);
+    }
+    sessionDuration.textContent = formatDurationText(minutes);
   }
 
   const totalEl = document.getElementById("confirmTotalPrice");
@@ -3580,6 +3595,37 @@ async function ensureSelectedCategoryHasBackendId() {
   return getSelectedCategory();
 }
 
+function findClientProvider(providerId) {
+  return (state.client.providers || []).find((item) => item.provider_id === providerId) || null;
+}
+
+function openProviderDetailSheet(providerId) {
+  const provider = findClientProvider(providerId);
+  const overlay = document.getElementById("providerDetailOverlay");
+  const body = document.getElementById("providerDetailBody");
+  if (!provider || !overlay || !body) return;
+  try {
+    const pricing = buildLocalPricing(provider, {
+      requestedHours: requestedHoursForCurrentCategory(),
+      quantity: 1
+    });
+    body.innerHTML = providerDetailMarkup(provider, pricing);
+  } catch (error) {
+    console.warn("[MIMI] No se pudo armar la ficha del prestador", error);
+    return;
+  }
+  overlay.hidden = false;
+  document.body.classList.add("provider-detail-open");
+  window.setTimeout(() => overlay.querySelector("[data-provider-detail-close]")?.focus?.(), 30);
+}
+
+function closeProviderDetailSheet() {
+  const overlay = document.getElementById("providerDetailOverlay");
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  document.body.classList.remove("provider-detail-open");
+}
+
 async function handleProviderSelection(providerId) {
   console.log("[MIMI Solicitar] step 1: clicked provider", { providerId });
   if (isActiveClientRequest()) {
@@ -4630,6 +4676,10 @@ function bindBasicControls() {
     }
   });
 
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeProviderDetailSheet();
+  });
+
   document.querySelector(".app-shell")?.addEventListener("click", async (event) => {
     try {
       const closeDrawerButton = event.target.closest("[data-close-drawer]");
@@ -4789,6 +4839,7 @@ function bindBasicControls() {
           console.warn("[MIMI Solicitar] BLOCKED: button.disabled === true");
           return;
         }
+        closeProviderDetailSheet();
         const created = await runClientAction(
           `select-provider:${providerId}`,
           selectProvider,
@@ -4821,7 +4872,14 @@ function bindBasicControls() {
 
       const focusProvider = event.target.closest("[data-provider-focus]");
       if (focusProvider) {
-        patchState("ui.selectedProviderCandidateId", focusProvider.dataset.providerFocus);
+        const focusId = focusProvider.dataset.providerFocus;
+        patchState("ui.selectedProviderCandidateId", focusId);
+        openProviderDetailSheet(focusId);
+        return;
+      }
+
+      if (event.target.closest("[data-provider-detail-close]") || event.target.id === "providerDetailOverlay") {
+        closeProviderDetailSheet();
         return;
       }
 

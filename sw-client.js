@@ -2,7 +2,7 @@
 // repositorio, aunque la app lo registra y es el service worker real del cliente.
 // Sin él, cualquier deploy desde el repo deja /sw-client.js en 404 y se rompe la
 // instalación del service worker (notificaciones push y modo offline).
-const APP_VERSION = "2026.12.22.4-client";
+const APP_VERSION = "2026.12.23.1-client";
 const CACHE_PREFIX = "mimi-go-client-";
 const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 const LEGACY_CACHE_PREFIXES = ["mimi-servicios-provider-", "mimi-servicios-client-", "mimi-clientes-"];

@@ -963,12 +963,23 @@ function renderCategories(state) {
   ].join("");
 }
 
-function renderRadarMap(providers, selectedId) {
+function renderRadarMap(providers, selectedId, options = {}) {
   const container = document.getElementById("clientRadarMap");
   const count = document.getElementById("radarAvailableCount");
   if (!container) return;
 
   const visibleProviders = providers.slice(0, 9);
+  const address = String(options.address || "").trim();
+  const hasSearched = Boolean(options.hasSearched);
+  const availableNow = visibleProviders.filter((item) => item.available).length || providers.length || 0;
+  const shortAddress = address.length > 46 ? `${address.slice(0, 44)}…` : address;
+  const radarPillText = address
+    ? providers.length
+      ? `${availableNow} ${availableNow === 1 ? "prestador" : "prestadores"} cerca de tu dirección`
+      : hasSearched
+        ? "Sin prestadores cerca de tu dirección"
+        : "Tu dirección está en el radar · Buscá prestadores"
+    : "Escribí tu dirección para verte en el radar";
   const pins = visibleProviders
     .map((provider) => {
       const isSelected = selectedId === provider.provider_id;
@@ -994,16 +1005,96 @@ function renderRadarMap(providers, selectedId) {
     <div class="radar-park is-one" aria-hidden="true"></div>
     <div class="radar-park is-two" aria-hidden="true"></div>
     <div class="radar-radius" aria-hidden="true"></div>
-    <div class="radar-user" aria-label="Tu ubicación"><span></span></div>
+    <div class="radar-user" aria-label="Tu ubicación: ${escapeHtml(address || "sin dirección")}"><span></span></div>
     ${pins}
-    <div class="radar-pill"><i></i>${visibleProviders.filter((item) => item.available).length || 0} disponibles en 15 km</div>
+    ${address ? `<div class="radar-address"><span>Tu dirección</span><strong>${escapeHtml(shortAddress)}</strong></div>` : ""}
+    <div class="radar-pill"><i></i>${escapeHtml(radarPillText)}</div>
   `;
 
   if (count) {
-    count.textContent = String(visibleProviders.filter((item) => item.available).length || providers.length || 0);
+    count.textContent = String(availableNow);
   }
 }
 
+function formatDurationText(minutes) {
+  const safe = Number(minutes);
+  if (!Number.isFinite(safe) || safe <= 0) return "Por definir";
+  if (safe >= 60 && safe % 60 === 0) {
+    const hours = safe / 60;
+    return hours === 1 ? "1 hora" : `${hours} horas`;
+  }
+  return `${Math.round(safe)} min`;
+}
+
+function serviceModeText(value) {
+  const mode = String(value || "").toUpperCase();
+  if (mode === "ONLINE") return "Online";
+  if (mode === "HYBRID") return "Online o presencial";
+  if (mode === "IN_PERSON") return "Presencial";
+  return "A coordinar";
+}
+
+export function providerDetailMarkup(rawProvider, pricing = null) {
+  const provider = normalizeProvider(rawProvider);
+  const model = normalizePricingModel(provider.pricing_model || provider.pricingMode || provider.pricing_mode);
+  const minutes = Number(
+    pricing?.session_duration_minutes ??
+      provider.session_duration_minutes ??
+      provider.duration_minutes ??
+      0
+  );
+  const durationLabel = formatDurationText(minutes);
+  const totalPrice = Number(pricing?.total_price ?? 0);
+  const totalLabel =
+    Number.isFinite(totalPrice) && totalPrice > 0
+      ? currency(totalPrice, pricing?.currency || provider.currency || "ARS")
+      : null;
+  const zone = [provider.city, provider.province].filter(Boolean).join(", ");
+  const scheduleText =
+    provider.accepts_immediate !== false && provider.accepts_scheduled !== false
+      ? "Inmediato y programado"
+      : provider.accepts_scheduled === false
+        ? "Solo inmediato"
+        : "Solo programado";
+
+  return `
+    <div class="provider-detail-head">
+      ${providerAvatarMarkup(provider, "is-detail")}
+      <div class="provider-detail-title">
+        <span class="eyebrow">Prestador</span>
+        <h2 id="providerDetailTitle">${escapeHtml(provider.displayName)}</h2>
+        <p>${escapeHtml(provider.specialty)}</p>
+        <div class="provider-detail-badges">
+          ${providerStatusBadge(provider)}
+          <span class="score-badge" title="Compatibilidad con tu búsqueda">${escapeHtml(String(Math.round(provider.score)))}%</span>
+        </div>
+      </div>
+    </div>
+    <div class="provider-detail-stats">
+      <div><small>Calificación</small>${starRating(provider.rating)}<em>${escapeHtml(String(provider.ratingCount))} opiniones</em></div>
+      <div><small>Trabajos</small><strong>${escapeHtml(String(provider.jobs))}</strong></div>
+      <div><small>Distancia</small><strong>${escapeHtml(provider.distance.toFixed(1))} km</strong></div>
+      <div><small>Llegada estimada</small><strong>${escapeHtml(String(provider.eta))} min</strong></div>
+    </div>
+    <p class="provider-detail-bio">${escapeHtml(provider.bio || "Este prestador todavía no cargó una descripción.")}</p>
+    <dl class="provider-detail-attrs">
+      <div><dt>Rubro</dt><dd>${escapeHtml(provider.category_name || provider.specialty)}</dd></div>
+      <div><dt>Precio de referencia</dt><dd>${escapeHtml(provider.priceLabel)}</dd></div>
+      <div><dt>Duración estimada</dt><dd>${escapeHtml(durationLabel)}</dd></div>
+      <div><dt>Total estimado (incluye 40% MIMIGO)</dt><dd>${escapeHtml(totalLabel || (provider.requiresQuote ? "Se cotiza antes de confirmar" : "A confirmar"))}</dd></div>
+      <div><dt>Modalidad</dt><dd>${escapeHtml(serviceModeText(provider.service_mode))}</dd></div>
+      <div><dt>Horario</dt><dd>${escapeHtml(scheduleText)}</dd></div>
+      <div><dt>Zona</dt><dd>${escapeHtml(zone || "A coordinar con el prestador")}</dd></div>
+      <div><dt>Modelo de precio</dt><dd>${escapeHtml(model === "HOURLY" ? "Por hora" : model === "FIXED" ? "Precio cerrado" : model === "QUOTE" ? "A cotizar" : model === "UNIT" ? "Por unidad" : model === "SQUARE_METER" ? "Por m2" : model === "LINEAR_METER" ? "Por metro lineal" : model === "BASE_VISIT" ? "Visita base" : "A coordinar")}</dd></div>
+    </dl>
+    ${provider.requiresQuote ? `<p class="provider-quote-note">${escapeHtml(quotePricingHelp)}</p>` : ""}
+    <p class="provider-detail-note">El pago se hace directo al prestador al finalizar el servicio. El total incluye el 40% de servicio MIMIGO.</p>
+    <div class="provider-detail-actions">
+      <button class="btn-secondary" type="button" data-provider-detail-close>Cerrar</button>
+      <button class="btn-primary" type="button" data-provider-select="${escapeHtml(provider.provider_id)}">Solicitar</button>
+    </div>
+  `;
+}
 function renderProviderCard(provider, selectedId) {
   const selected = selectedId === provider.provider_id;
   return `
@@ -1094,7 +1185,7 @@ export function renderProvidersList(state) {
     sortButton.insertAdjacentHTML("beforeend", `<strong>${escapeHtml(label)}</strong>`);
   }
 
-  renderRadarMap(providers, selectedId);
+  renderRadarMap(providers, selectedId, { address: state.requestDraft?.address, hasSearched });
 
   if (carousel) {
     carousel.innerHTML = providers.length
