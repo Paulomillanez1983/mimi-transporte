@@ -101,6 +101,7 @@ import {
 } from "./utils/document-image-quality.js?v=2026.05.15.9";
 
 let addressLookupToken = 0;
+let addressLookupTimer = null;
 let intentLookupToken = 0;
 let realtimeSubscription = null;
 let authSubscription = null;
@@ -118,7 +119,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.18.8";
+const MIMI_CLIENT_BUILD = "2026.12.22.1";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;
@@ -2496,6 +2497,8 @@ function setRequestTypeFromButton(value) {
 
   if (safeType === "SCHEDULED") {
     document.getElementById("scheduledForInput")?.focus?.();
+    // En pantallas chicas el campo queda debajo de la barra inferior: lo traemos a la vista.
+    document.getElementById("scheduledForWrapper")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   }
 }
 
@@ -2719,8 +2722,8 @@ function renderServiceAddressSuggestions(items) {
           data-service-suggestion-index="${index}"
           role="option"
         >
-          <strong>${item.display_name || item.dirección || "Direccion"}</strong>
-          <span class="muted">${item.source || item.barrio || "Sugerencia"}</span>
+          <strong>${escapeHtml(item.display_name || item.dirección || "Dirección")}</strong>
+          <span class="muted">${escapeHtml(item.source || item.barrio || "Sugerencia")}</span>
         </button>
       `
     )
@@ -2729,6 +2732,17 @@ function renderServiceAddressSuggestions(items) {
   container.hidden = false;
   container._items = items;
   addressInput?.setAttribute("aria-expanded", "true");
+}
+
+function renderServiceAddressHint(text) {
+  const container = document.getElementById("serviceAddressSuggestions");
+  const addressInput = document.getElementById("serviceAddressInput");
+  if (!container) return;
+
+  container.innerHTML = `<div class="suggestion-hint" role="status">${escapeHtml(text)}</div>`;
+  container.hidden = false;
+  container._items = [];
+  addressInput?.setAttribute("aria-expanded", "false");
 }
 
 async function selectServiceAddressSuggestion(index) {
@@ -2786,19 +2800,40 @@ async function handleServiceAddressInput(event) {
   patchState("requestDraft.lng", null);
   clearLocationMetadata();
 
+  if (addressLookupTimer) {
+    clearTimeout(addressLookupTimer);
+    addressLookupTimer = null;
+  }
+
   if (value.length < 2) {
+    addressLookupToken += 1;
     renderServiceAddressSuggestions(
       value.length === 0 ? obtenerRecentServicePlaces() : []
     );
     return;
   }
 
+  // Sin sesión el geocodificador responde 401: no gastamos una llamada por tecla
+  // ni dejamos la consola llena de errores; avisamos qué hacer.
+  if (!state.session.userId) {
+    addressLookupToken += 1;
+    renderServiceAddressHint("Iniciá sesión para ver sugerencias de direcciones. Podés escribir la dirección igual.");
+    return;
+  }
+
   const token = ++addressLookupToken;
-  const result = await buscarDireccionServicio(value);
+  addressLookupTimer = setTimeout(async () => {
+    addressLookupTimer = null;
+    const result = await buscarDireccionServicio(value);
+    if (token !== addressLookupToken) return;
 
-  if (token !== addressLookupToken) return;
-
-  renderServiceAddressSuggestions(result.resultados || []);
+    const resultados = result.resultados || [];
+    if (!resultados.length) {
+      renderServiceAddressHint("Sin sugerencias para esa dirección. Probá con altura y barrio.");
+      return;
+    }
+    renderServiceAddressSuggestions(resultados);
+  }, 280);
 }
 
 function handleClearServiceAddress() {

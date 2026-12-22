@@ -1,11 +1,11 @@
 {
   "client": {
-    "version": "2026.12.18.8",
+    "version": "2026.12.22.1",
     "min_supported_version": "2026.05.13.8",
     "critical": false,
     "force_update": false,
     "icon_revision": "mimigo-visual-v10",
-    "message": "Ahora podes adjuntar hasta 3 fotos del problema al pedido: se comprimen en tu telefono y el prestador ve exactamente que hay que arreglar."
+    "message": "Direcciones mas agiles: sugerencias sin errores y aviso cuando falta iniciar sesion."
   },
   "provider": {
     "version": "2026.12.18.18",

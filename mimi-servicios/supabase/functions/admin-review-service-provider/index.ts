@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createUserNotificationWithPush } from "../_shared/push-notifications.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -128,7 +129,9 @@ serve(async (req) => {
        providerPatch = {
          approved: true,
          blocked: false,
-         status: "OFFLINE"
+         // Al aprobar queda disponible para recibir pedidos sin que tenga que
+         // descubrir a mano que debía ponerse "Online".
+         status: "ONLINE_IDLE"
       };
       profilePatch = {
         provider_id,
@@ -266,6 +269,51 @@ serve(async (req) => {
         .update({ status: "APPROVED" })
         .eq("provider_id", provider_id)
         .in("status", ["REVIEW", "MANUAL_REVIEW"]);
+    }
+
+    // Avisar al prestador (bandeja interna + push). Un fallo de aviso no revierte la revisión.
+    try {
+      const providerUserId = String((provider as Record<string, unknown>).user_id || "");
+      const notesText = notes ? ` Motivo: ${notes}.` : "";
+      const messages: Record<string, { type: string; title: string; body: string }> = {
+        approve: {
+          type: "PROVIDER_APPROVED",
+          title: "¡Tu cuenta fue aprobada!",
+          body: "Ya estás visible para recibir solicitudes. Revisá tus servicios publicados y tu zona.",
+        },
+        reject: {
+          type: "PROVIDER_REJECTED",
+          title: "Tu verificación fue rechazada",
+          body: `Podés corregir los datos y volver a enviarla.${notesText}`,
+        },
+        needs_resubmission: {
+          type: "PROVIDER_RESUBMISSION",
+          title: "Faltan datos para aprobar tu cuenta",
+          body: `Reenviá tus documentos desde Cuenta → Verificación.${notesText}`,
+        },
+        block: {
+          type: "PROVIDER_BLOCKED",
+          title: "Tu cuenta fue bloqueada",
+          body: `Escribinos a soporte para revisarlo.${notesText}`,
+        },
+      };
+      const message = messages[action];
+      if (providerUserId && message) {
+        await createUserNotificationWithPush(supabase, {
+          userId: providerUserId,
+          type: message.type,
+          title: message.title,
+          body: message.body,
+          fallbackTag: `svc-provider-${provider_id}-${action.toUpperCase()}`,
+          data: {
+            provider_id,
+            action,
+            url: "/mimi-servicios/prestador.html",
+          },
+        });
+      }
+    } catch (notifyError) {
+      console.error("[admin-review-service-provider] notification failed", { provider_id, action, notifyError });
     }
 
     return json({
