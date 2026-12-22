@@ -119,7 +119,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.23.1";
+const MIMI_CLIENT_BUILD = "2026.12.23.2";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;
@@ -5342,6 +5342,30 @@ async function openVerifiedPhoneCollectModal(
     countryList?.removeEventListener("click", onCountrySelect);
   };
 
+  const identityAlreadyVerified = () => {
+    const trust = state.client?.trustProfile || {};
+    const identityStatus = String(trust.identity_verification_status || "").toLowerCase();
+    if (identityStatus === "verified" || identityStatus === "approved") return true;
+    const checks = Array.isArray(state.client?.identityChecks) ? state.client.identityChecks : [];
+    return checks.some((check) => ["approved", "verified"].includes(String(check?.status || "").toLowerCase()));
+  };
+
+  const showVerifiedNextStep = () => {
+    if (identityAlreadyVerified()) {
+      window.setTimeout(() => close(true), 450);
+      return;
+    }
+    setStatus("Número verificado. Podés completar la verificación de identidad.", "success");
+    fallbackActions.innerHTML = `
+      <p>Para más confianza en la comunidad, verificá tu identidad con DNI y selfie.</p>
+      <div class="phone-fallback-action-row">
+        <button type="button" class="phone-fallback-btn is-primary" data-phone-fallback="identity">Verificar mi identidad</button>
+        <button type="button" class="phone-fallback-btn is-ghost" data-phone-fallback="done">Ahora no</button>
+      </div>
+    `;
+    fallbackActions.hidden = false;
+  };
+
   const startOtp = async (channel = "whatsapp") => {
     clearFallbackOptions();
     const normalized = await normalizePhoneNumber(input.value, selectedCountry);
@@ -5367,8 +5391,7 @@ async function openVerifiedPhoneCollectModal(
       patchState("session.userPhone", pendingVerification.phoneNumber);
       patchState("session.userPhoneCountryCode", pendingVerification.countryCode);
       patchState("session.userPhoneVerified", true);
-      setStatus("Número verificado.", "success");
-      window.setTimeout(() => close(true), 450);
+      showVerifiedNextStep();
       return;
     }
     pendingVerification.attemptId = response?.attempt_id || response?.attemptId || null;
@@ -5408,8 +5431,7 @@ async function openVerifiedPhoneCollectModal(
       });
     }
 
-    setStatus("Número verificado.", "success");
-    window.setTimeout(() => close(true), 450);
+    showVerifiedNextStep();
   };
 
   const onSubmit = async (event) => {
@@ -5460,6 +5482,19 @@ async function openVerifiedPhoneCollectModal(
     const button = event.target.closest?.("[data-phone-fallback]");
     if (!button) return;
     const method = button.dataset.phoneFallback;
+    if (method === "identity") {
+      close(true);
+      try {
+        await refreshCustomerTrustProfile({ quiet: true });
+      } catch (_error) {}
+      setClientView("trust");
+      setInfo("Subí tu DNI y una selfie para completar la verificación de identidad.");
+      return;
+    }
+    if (method === "done") {
+      close(true);
+      return;
+    }
     setLoading(true, method === "sms" ? "Enviando SMS..." : method === "email" ? "Enviando email..." : "Reintentando...");
     try {
       if (method === "sms") {
@@ -5569,7 +5604,7 @@ function phoneVerificationErrorText(error) {
   const messages = {
     AUTH_REQUIRED: "Iniciá sesión para verificar tu número.",
     phone_invalid: "Ingresá un número válido con código de país.",
-    phone_already_used: "Ese número ya está verificado en otra cuenta.",
+    phone_already_used: "Ese número ya está verificado en otra cuenta con otro email. Ingresá con la cuenta de ese email o probá con otro número.",
     sms_provider_not_configured: "No pudimos verificarte en este momento. Proba mas tarde o contacta soporte.",
     whatsapp_channel_disabled: "WhatsApp todavia no esta disponible para esta verificacion. Podes continuar por otro metodo.",
     sms_channel_disabled: "SMS todavia no esta disponible. Proba por email o intenta mas tarde.",

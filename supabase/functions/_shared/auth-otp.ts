@@ -393,7 +393,13 @@ export async function createOtpAttemptAndSend(
 ) {
   const duplicate = await findDuplicateVerifiedPhone(admin, input.context, input.phoneNumber);
   if (duplicate) {
-    return { ok: false, error: "phone_already_used", status: 409 };
+    // Si el numero ya esta verificado en otra cuenta pero el email registrado con ese
+    // numero coincide con el email de la sesion actual, es el mismo dueno: dejamos
+    // enviar el codigo para que verifique el numero aca y luego su identidad.
+    const sameEmailOwner = await duplicatePhoneSharesEmail(admin, input.context, duplicate);
+    if (!sameEmailOwner) {
+      return { ok: false, error: "phone_already_used", status: 409 };
+    }
   }
 
   const reusable = await findReusableAttempt(admin, {
@@ -572,6 +578,8 @@ export async function verifyOtpAndTrustDevice(
     attemptId: attempt.id,
     countryIso: attempt.country_iso,
   });
+  // Verificado en esta cuenta: si el numero estaba en otra cuenta con el mismo email, se libera alla.
+  await releaseSameEmailPhoneOwners(admin, input.context, input.phoneNumber);
   const trust = await trustDevice(admin, input.context, input.device, {
     purpose: attempt.purpose,
     riskLevel: attempt.risk_level,
@@ -786,16 +794,26 @@ async function latestAttempt(admin: SupabaseAdmin, userId: string, phoneNumber: 
   return data?.[0] ?? null;
 }
 
-async function findDuplicateVerifiedPhone(admin: SupabaseAdmin, context: ActorContext, phoneNumber: string) {
+type DuplicatePhoneOwner = {
+  role: "client" | "provider";
+  user_id: string;
+  email: string | null;
+  provider_id?: string;
+};
+
+async function findDuplicateVerifiedPhone(admin: SupabaseAdmin, context: ActorContext, phoneNumber: string): Promise<DuplicatePhoneOwner | null> {
   const { data: clientRows, error: clientError } = await admin
     .from("svc_client_profiles")
-    .select("user_id")
+    .select("user_id,email")
     .eq("phone_number", phoneNumber)
     .eq("phone_verified", true)
     .neq("user_id", context.user.id)
     .limit(1);
   if (clientError) throw clientError;
-  if ((clientRows || []).length > 0) return { role: "client" };
+  if ((clientRows || []).length > 0) {
+    const row = clientRows[0] as { user_id: string; email?: string | null };
+    return { role: "client", user_id: row.user_id, email: row.email ?? null };
+  }
 
   let providerQuery = admin
     .from("svc_provider_profiles")
@@ -817,12 +835,77 @@ async function findDuplicateVerifiedPhone(admin: SupabaseAdmin, context: ActorCo
 
   const { data: providers, error: ownersError } = await admin
     .from("svc_providers")
-    .select("id,user_id")
+    .select("id,user_id,email")
     .in("id", providerIds);
   if (ownersError) throw ownersError;
 
   const duplicate = (providers || []).find((provider) => provider.user_id !== context.user.id);
-  return duplicate ? { role: "provider", provider_id: duplicate.id } : null;
+  return duplicate
+    ? {
+        role: "provider",
+        provider_id: duplicate.id,
+        user_id: duplicate.user_id,
+        email: (duplicate as { email?: string | null }).email ?? null,
+      }
+    : null;
+}
+
+async function resolveOwnerEmail(admin: SupabaseAdmin, userId: string, fallbackEmail?: string | null) {
+  const direct = String(fallbackEmail || "").trim().toLowerCase();
+  if (direct) return direct;
+  try {
+    const { data } = await admin.auth.admin.getUserById(userId);
+    return String(data?.user?.email || "").trim().toLowerCase();
+  } catch (_error) {
+    return "";
+  }
+}
+
+async function duplicatePhoneSharesEmail(admin: SupabaseAdmin, context: ActorContext, duplicate: DuplicatePhoneOwner) {
+  const currentEmail = String(context.user.email || "").trim().toLowerCase();
+  if (!currentEmail) return false;
+  const ownerEmail = await resolveOwnerEmail(admin, duplicate.user_id, duplicate.email);
+  return Boolean(ownerEmail) && ownerEmail === currentEmail;
+}
+
+async function releaseSameEmailPhoneOwners(admin: SupabaseAdmin, context: ActorContext, phoneNumber: string) {
+  const currentEmail = String(context.user.email || "").trim().toLowerCase();
+  if (!currentEmail) return;
+  const nowIso = new Date().toISOString();
+  const cleared = { phone_verified: false, phone_number: null, phone_verified_at: null, phone_updated_at: nowIso };
+
+  const { data: clientRows } = await admin
+    .from("svc_client_profiles")
+    .select("id,user_id,email")
+    .eq("phone_number", phoneNumber)
+    .eq("phone_verified", true)
+    .neq("user_id", context.user.id);
+  const releaseClientIds = [];
+  for (const row of clientRows || []) {
+    const ownerEmail = await resolveOwnerEmail(admin, row.user_id, row.email);
+    if (ownerEmail && ownerEmail === currentEmail) releaseClientIds.push(row.id);
+  }
+  if (releaseClientIds.length) {
+    await admin.from("svc_client_profiles").update(cleared).in("id", releaseClientIds);
+  }
+
+  const { data: providerRows } = await admin
+    .from("svc_provider_profiles")
+    .select("provider_id")
+    .eq("phone_number", phoneNumber)
+    .eq("phone_verified", true);
+  const providerIds = (providerRows || []).map((row) => row.provider_id).filter(Boolean);
+  if (providerIds.length) {
+    const { data: providers } = await admin.from("svc_providers").select("id,user_id,email").in("id", providerIds);
+    for (const provider of providers || []) {
+      if (provider.user_id === context.user.id) continue;
+      if (context.providerId && provider.id === context.providerId) continue;
+      const ownerEmail = await resolveOwnerEmail(admin, provider.user_id, provider.email);
+      if (ownerEmail && ownerEmail === currentEmail) {
+        await admin.from("svc_provider_profiles").update(cleared).eq("provider_id", provider.id);
+      }
+    }
+  }
 }
 
 function rateLimited(error: string, retryAfter: number) {

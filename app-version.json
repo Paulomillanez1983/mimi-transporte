@@ -1,19 +1,19 @@
 {
   "client": {
-    "version": "2026.12.23.1",
+    "version": "2026.12.23.2",
     "min_supported_version": "2026.05.13.8",
     "critical": false,
     "force_update": false,
     "icon_revision": "mimigo-visual-v10",
-    "message": "Rubros mas legibles, pedidos en seguimiento mas claros y textos corregidos."
+    "message": "Duración real en la confirmación, ficha del prestador al tocarlo y tu dirección en el radar."
   },
   "provider": {
-    "version": "2026.12.22.3",
+    "version": "2026.12.23.1",
     "min_supported_version": "2026.05.14.11",
     "critical": true,
     "force_update": false,
     "icon_revision": "mimigo-status-badge-v11",
-    "message": "Guardar servicio confirma contra la base sin falsos errores."
+    "message": "Verificación de teléfono: si el número ya está registrado con tu mismo email, se envía el código y podés verificar número e identidad."
   },
   "admin": {
     "version": "2026.05.15.enterprise.5",

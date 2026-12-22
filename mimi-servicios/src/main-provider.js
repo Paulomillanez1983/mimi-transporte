@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.22.3";
+const MIMI_PROVIDER_BUILD = "2026.12.23.1";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -206,7 +206,7 @@ import {
   renderProviderScreen,
   renderProviderGuidedTemplateSelection,
   renderProviderServicePreviewSheet
-} from "./ui/render-provider.js?v=2026.12.22.3";
+} from "./ui/render-provider.js?v=2026.12.23.1";
 import {
   clearAuthRedirectIntent,
   forceCleanSession,
@@ -3539,7 +3539,7 @@ phoneVerificationErrorText(error) {
   const code = error?.code || error?.message || error;
   const map = {
     phone_invalid: "Ingresá un número válido con código de país.",
-    phone_already_used: "Ese número ya está verificado en otra cuenta.",
+    phone_already_used: "Ese número ya está verificado en otra cuenta con otro email. Ingresá con la cuenta de ese email o probá con otro número.",
     sms_provider_not_configured: "No pudimos verificarte en este momento. Probá más tarde o contactá soporte.",
     whatsapp_channel_disabled: "WhatsApp todavía no está disponible para esta verificación. Podés continuar por otro método.",
     sms_channel_disabled: "SMS todavía no está disponible. Probá por email o intentá más tarde.",

@@ -32,17 +32,25 @@ serve(async (req) => {
     const nowIso = new Date().toISOString();
     const fingerprint = await requestFingerprint(req);
 
-    const { data: duplicate, error: duplicateError } = await admin
+    const { data: duplicateRows, error: duplicateError } = await admin
       .from("svc_client_profiles")
-      .select("user_id")
+      .select("user_id,email")
       .eq("phone_number", phoneNumber)
       .eq("phone_verified", true)
       .neq("user_id", user.id)
-      .maybeSingle();
+      .limit(1);
 
     if (duplicateError) throw duplicateError;
+    const duplicate = (duplicateRows || [])[0] ?? null;
     if (duplicate) {
-      return json({ ok: false, error: "phone_already_used", correlation_id: correlationId }, 409);
+      // Numero ya verificado en otra cuenta: si el email registrado con ese numero coincide
+      // con el email de esta sesion, es la misma persona -> se envia el codigo igual para que
+      // verifique su numero (y luego su identidad). Si no coincide, se bloquea.
+      const duplicateEmail = String((duplicate as { email?: string | null }).email || "").trim().toLowerCase();
+      const currentEmail = String(user.email || "").trim().toLowerCase();
+      if (!duplicateEmail || !currentEmail || duplicateEmail !== currentEmail) {
+        return json({ ok: false, error: "phone_already_used", correlation_id: correlationId }, 409);
+      }
     }
 
     const oneMinuteAgo = new Date(Date.now() - 60_000).toISOString();
@@ -161,6 +169,7 @@ serve(async (req) => {
       attempt_id: attempt.id,
       masked_phone: maskPhone(phoneNumber),
       expires_at: expiresAt,
+      same_email_owner: Boolean(duplicate),
       correlation_id: correlationId,
     });
   } catch (error) {

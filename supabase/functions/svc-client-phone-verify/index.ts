@@ -136,6 +136,40 @@ serve(async (req) => {
       .single();
     if (profileError) throw profileError;
 
+    // Numero verificado en esta cuenta. Si estaba verificado en otra ficha con el MISMO
+    // email (misma persona), se libera de alla para que quede un unico dueno del numero.
+    try {
+      const currentEmail = String(user.email || "").trim().toLowerCase();
+      if (currentEmail) {
+        const { data: otherOwners } = await admin
+          .from("svc_client_profiles")
+          .select("id,email")
+          .eq("phone_number", phoneNumber)
+          .eq("phone_verified", true)
+          .neq("user_id", user.id);
+        const releaseIds = (otherOwners || [])
+          .filter((row: Record<string, unknown>) => String(row.email || "").trim().toLowerCase() === currentEmail)
+          .map((row: Record<string, unknown>) => row.id)
+          .filter(Boolean);
+        if (releaseIds.length) {
+          await admin
+            .from("svc_client_profiles")
+            .update({
+              phone_verified: false,
+              phone_number: null,
+              phone_verified_at: null,
+              phone_updated_at: nowIso,
+            })
+            .in("id", releaseIds);
+        }
+      }
+    } catch (releaseError) {
+      phoneLog("phone_release_failed", {
+        correlation_id: correlationId,
+        error: releaseError instanceof Error ? releaseError.message : String(releaseError),
+      });
+    }
+
     await auditPhoneEvent(admin, {
       userId: user.id,
       eventType: "client_phone_verified",
