@@ -11,6 +11,9 @@ const DEFAULT_ENDPOINTS = {
 };
 
 export const appConfig = {
+  // Hasta que lleguen las categorias reales no mostramos el catalogo base (evita el flash de rubros viejos).
+  categoriesReady: false,
+
   supabaseUrl:
     window.MIMI_SERVICES_ENV?.SUPABASE_URL ??
     window.MIMI_SERVICES_CONFIG?.supabaseUrl ??

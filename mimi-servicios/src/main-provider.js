@@ -5,7 +5,7 @@
 
 // Subirlo es lo que hace que el panel del prestador limpie sus caches y se recargue
 // (ver el bloque que compara con sessionStorage y borra mimi-go-partner-*).
-const MIMI_PROVIDER_BUILD = "2026.12.22.1";
+const MIMI_PROVIDER_BUILD = "2026.12.22.2";
 import { autoMountPriceBookEditor } from "./services/price-book.js?v=2026.09.19.13";
 import { watchProviderUpdates } from "./services/provider-update.js?v=2026.09.19.3";
 // La forma de cobro y el campo de precio unico salen de aca: una sola fuente con el cliente.
@@ -206,7 +206,7 @@ import {
   renderProviderScreen,
   renderProviderGuidedTemplateSelection,
   renderProviderServicePreviewSheet
-} from "./ui/render-provider.js?v=2026.12.22.1";
+} from "./ui/render-provider.js?v=2026.12.22.2";
 import {
   clearAuthRedirectIntent,
   forceCleanSession,
@@ -7512,7 +7512,7 @@ moveProviderSetupStep(action, source = null) {
   const activeStep = form.querySelector("[data-provider-setup-step].is-active") ?? steps[0];
   const current = Number(activeStep.dataset.providerSetupStep ?? 1);
   if (action === "provider-setup-next" && current === 1 && !this.providerSetupSelectedCategoryIds(form).length) {
-    this.showToast("Primero elegi al menos un rubro sugerido", "warning");
+    this.showToast("Primero elegí al menos un rubro sugerido", "warning");
     return;
   }
 
@@ -7555,7 +7555,7 @@ updateProviderCityOptions(provinceSelect) {
   const current = citySelect.value;
   const otherInput = form?.querySelector?.("[name='providerCityOther']");
   citySelect.innerHTML = [
-    `<option value="">${cities.length ? "Elegi ciudad" : "Primero elegi provincia"}</option>`,
+    `<option value="">${cities.length ? "Elegí ciudad" : "Primero elegí provincia"}</option>`,
     ...cities.map((city) => `<option value="${this.escapeHtml(city)}">${this.escapeHtml(city)}</option>`),
     `<option value="Otra localidad">Otra localidad / barrio</option>`
   ].join("");
@@ -7843,7 +7843,7 @@ async useProviderCurrentLocation(source = null) {
         // No inventamos la zona: si el geocodificador no la pudo deducir se dice, y el paso
         // queda abierto para que la elija. Dar por hecha una zona equivocada lo dejaria
         // invisible para los clientes de su ciudad.
-        : `Ubicacion guardada, pero no pudimos deducir tu ciudad. Elegila abajo asi te encuentran.${accuracyText}`,
+        : `Ubicación guardada, pero no pudimos deducir tu ciudad. Elegila abajo así te encuentran.${accuracyText}`,
       detectedZone ? "success" : "warning"
     );
     this.showToast(detectedZone ? `Zona detectada: ${detectedZone}` : "Ubicacion cargada. Falta confirmar tu ciudad.", detectedZone ? "success" : "info");
@@ -7859,9 +7859,22 @@ async useProviderCurrentLocation(source = null) {
 providerSetupSelectedCategoryIds(form = document.getElementById("providerBusinessForm")) {
   if (!form) return [];
 
-  return [...form.querySelectorAll("[data-provider-suggestion-card].is-selected")]
-    .map((item) => item.dataset.categoryId)
-    .filter(Boolean);
+  const cards = [...form.querySelectorAll("[data-provider-suggestion-card].is-selected")];
+  if (cards.length) {
+    return cards.map((item) => item.dataset.categoryId).filter(Boolean);
+  }
+
+  // El wizard de pasos elige el rubro por checkbox/select aunque la tarjeta no tenga
+  // is-selected. Sin esto el resumen decia "Primero elegi un rubro" con el rubro ya elegido.
+  const fallback = new Set();
+  form.querySelectorAll("[name^='categoryActive:']").forEach((input) => {
+    if (!input.checked) return;
+    const id = String(input.name).replace("categoryActive:", "").trim();
+    if (id) fallback.add(id);
+  });
+  const pickedCategory = String(form.querySelector("[name='offering:0:categoryId']")?.value || "").trim();
+  if (pickedCategory) fallback.add(pickedCategory);
+  return [...fallback];
 }
 
 syncProviderSelectedCategories(form = document.getElementById("providerBusinessForm")) {
@@ -7908,7 +7921,7 @@ syncProviderSelectedCategories(form = document.getElementById("providerBusinessF
   if (summary) {
     summary.textContent = selectedCategories.length
       ? `Rubro seleccionado: ${selectedCategories.map((category) => category.name).join(", ")}`
-      : "Primero elegi un rubro sugerido para completar el servicio.";
+      : "Primero elegí un rubro sugerido para completar el servicio.";
   }
 
   const titleInput = form.querySelector(`[name='offering:${firstIndex}:title']`);
@@ -7928,7 +7941,7 @@ syncProviderSelectedCategories(form = document.getElementById("providerBusinessF
   if (hint) {
     hint.textContent = selectedNames.length
       ? `Elegiste: ${selectedNames.join(", ")}`
-      : "Elegi al menos una sugerencia para seguir.";
+      : "Elegí al menos una sugerencia para seguir.";
   }
 }
 
@@ -8241,7 +8254,17 @@ toggleProviderSuggestion(source = null) {
 
   card.classList.toggle("is-selected");
   card.setAttribute("aria-pressed", card.classList.contains("is-selected") ? "true" : "false");
-  this.syncProviderSelectedCategories(card.closest("form"));
+  const form = card.closest("form");
+  if (!card.classList.contains("is-selected") && form) {
+    // Al desmarcar una tarjeta hay que soltar tambien la seleccion que pudo haber hecho el wizard.
+    const id = String(card.dataset.categoryId || "").trim();
+    form.querySelectorAll("[name^='categoryActive:']").forEach((input) => {
+      if (String(input.name).replace("categoryActive:", "").trim() === id) input.checked = false;
+    });
+    const categorySelect = form.querySelector("[name='offering:0:categoryId']");
+    if (categorySelect && String(categorySelect.value) === id) categorySelect.value = "";
+  }
+  this.syncProviderSelectedCategories(form);
 
   if (card.classList.contains("is-selected")) {
     this.showToast("Rubro elegido. Completa los datos del servicio.", "success");

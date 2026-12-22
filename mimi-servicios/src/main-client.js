@@ -88,7 +88,7 @@ import {
   state,
   subscribe
 } from "./state/app-state.js";
-import { renderClientScreen } from "./ui/render-client.js?v=2026.12.18.1";
+import { renderClientScreen } from "./ui/render-client.js?v=2026.12.22.3";
 import { cancelPayment, createPaymentIntent, getPaymentStatus } from "./payments/payment-api.js";
 import {
   detectDefaultCountry,
@@ -119,7 +119,7 @@ let locationAdjustDraft = null;
 // OJO: este valor y `app-version.json -> client.version` tienen que subir JUNTOS.
 // Si app-version.json queda por encima de este número, el cartel de "Actualizar"
 // aparece en cada apertura de la PWA y nunca se apaga.
-const MIMI_CLIENT_BUILD = "2026.12.22.2";
+const MIMI_CLIENT_BUILD = "2026.12.22.3";
 const MIMI_CLIENT_ICON_REVISION = "mimigo-visual-v10";
 const GPS_ACCURACY_TARGET_M = 30;
 const GPS_ACCURACY_REVIEW_M = 80;
@@ -1444,7 +1444,7 @@ function normalizeAuthError(error, fallbackMessage) {
   const code = String(error?.code || error?.message || error?.details?.error || "");
 
   if (code === "AUTH_REQUIRED") {
-    return "Necesitas iniciar sesion con Google para continuar.";
+    return "Necesitás iniciar sesión con Google para continuar.";
   }
 
   if (code === "SERVICE_LOCATION_REQUIRED") {
@@ -1833,7 +1833,7 @@ async function handleCustomerIdentityFileSelection(input) {
 
 async function handleCustomerTrustAction(action, target) {
   if (!state.session.userId) {
-    setInfo(null, "Inicia sesion para usar el Centro de confianza.");
+    setInfo(null, "Iniciá sesión para usar el Centro de confianza.");
     return;
   }
   if (appConfig.securityFlags?.ENABLE_CUSTOMER_TRUST_CENTER === false) {
@@ -3095,6 +3095,7 @@ async function hydrateClientCmsRuntime() {
       appConfig.categories = rankCategoriesForClient(
         mergeRemoteWithLocalFallback(cmsCategories, appConfig.categories)
       );
+      appConfig.categoriesReady = true;
       setState((draft) => {
         draft.meta.cmsLoadedAt = new Date().toISOString();
       });
@@ -3237,6 +3238,7 @@ async function bootstrapAsyncData() {
   appConfig.categories = rankCategoriesForClient(
     mergeRemoteWithLocalFallback(categories, appConfig.categories)
   );
+  appConfig.categoriesReady = true;
 
   hydrateClientCmsRuntime().catch((error) => {
     if (window.MIMI_DEBUG_CMS) {
@@ -3467,7 +3469,7 @@ async function handleSearchSubmit(event) {
       draft.ui.hasCompletedClientSearch = false;
       draft.meta.lastSearchAt = new Date().toISOString();
       draft.meta.info = null;
-      draft.meta.error = "Inicia sesion para buscar prestadores reales y enviar solicitudes.";
+      draft.meta.error = "Iniciá sesión para buscar prestadores reales y enviar solicitudes.";
     });
     setClientView("providers");
     return;
@@ -3561,6 +3563,7 @@ async function ensureSelectedCategoryHasBackendId() {
     appConfig.categories = rankCategoriesForClient(
       mergeRemoteWithLocalFallback(remoteCategories, appConfig.categories)
     );
+    appConfig.categoriesReady = true;
 
     const matchedCategory = appConfig.categories.find(
       (category) => category.code === selectedCode && isUuid(category.id)
@@ -4620,7 +4623,7 @@ function bindBasicControls() {
     } catch (error) {
       if (status) {
         status.textContent = error?.message === "LOGIN_REQUIRED"
-          ? "Inicia sesion para abrir un chat privado con soporte."
+          ? "Iniciá sesión para abrir un chat privado con soporte."
           : "No pudimos enviar la consulta. Proba nuevamente.";
       }
       setInfo(null, normalizeAuthError(error, "No se pudo enviar la consulta de soporte."));

@@ -798,6 +798,15 @@ function renderCategories(state) {
   const intentAssist = document.getElementById("categoryIntentAssist");
   if (!container) return;
 
+  // Mientras cargan las categorias reales mostramos esqueletos: antes parpadeaba el catalogo base.
+  if (!appConfig.categoriesReady) {
+    if (container.innerHTML.indexOf("category-skeleton") === -1) {
+      container.innerHTML = Array.from({ length: 4 })
+        .map(() => '<div class="category-chip category-skeleton" aria-hidden="true"><span></span><strong>&nbsp;</strong><small>&nbsp;</small></div>')
+        .join("");
+    }
+    return;
+  }
   const categories = Array.isArray(appConfig.categories)
     ? appConfig.categories
     : [];
@@ -1104,7 +1113,7 @@ export function renderProvidersList(state) {
   if (carousel && !providers.length) {
     carousel.innerHTML = `
       <div class="client-empty-state is-inline">
-        <strong>${needsLogin ? "Sesion requerida" : hasSearched ? "Sin disponibles ahora" : "Busca para ver cercanos"}</strong>
+        <strong>${needsLogin ? "Sesión requerida" : hasSearched ? "Sin disponibles ahora" : "Buscá para ver cercanos"}</strong>
         <span>${needsLogin ? "Mostramos prestadores reales solo con cuenta iniciada." : hasSearched ? `No encontramos prestadores activos para ${escapeHtml(selectedCategoryName)} en este momento.` : "Te vamos a mostrar ETA, precio y reputacion."}</span>
       </div>
     `;
@@ -1362,8 +1371,8 @@ function renderMatchingPanel(state) {
   if (!state.client.activeRequest) {
     container.innerHTML = `
       <div class="summary-card">
-        <strong>Sin busqueda activa</strong>
-        <span class="muted">Cuando envies una solicitud, mostramos el avance de la busqueda y la respuesta del prestador.</span>
+        <strong>Sin búsqueda activa</strong>
+        <span class="muted">Cuando envíes una solicitud, mostramos el avance de la búsqueda y la respuesta del prestador.</span>
       </div>
     `;
     return;

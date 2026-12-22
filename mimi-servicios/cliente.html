@@ -47,7 +47,7 @@
   >
   <link rel="stylesheet" href="/mimi-servicios/styles/app.css?v=2026.05.19.7">
   <link rel="stylesheet" href="/mimi-servicios/styles/map-ui.css?v=2026.05.19.7">
-  <link rel="stylesheet" href="/mimi-servicios/styles/client.css?v=2026.12.22.2">
+  <link rel="stylesheet" href="/mimi-servicios/styles/client.css?v=2026.12.22.3">
   <style id="mimi-launch-simplify">
     /* Lanzamiento: solo 4 rubros por hora. Sin buscador por texto ni "IA MIMI". */
     .ai-prompt-card, #categoryIntentAssist { display: none !important; }
@@ -319,7 +319,7 @@
       </section>
 
       <section class="flow-guide" id="clientFlowGuide" aria-label="Resumen del flujo">
-        <article><strong>Buscar</strong><span>Categoria, direccion y modalidad.</span></article>
+        <article><strong>Buscar</strong><span>Categoría, dirección y modalidad.</span></article>
         <article><strong>Comparar</strong><span>Score, precio, ETA y distancia.</span></article>
         <article><strong>Confirmar</strong><span>Chat, tracking y estado del servicio.</span></article>
         <button class="ghost-link" id="dismissClientOnboarding" type="button">Ocultar guia</button>
@@ -343,7 +343,7 @@
             <small id="locationAdjustMeta">Arrastra el marcador del mapa y confirma el punto.</small>
           </div>
           <div class="location-adjust-actions">
-            <button class="btn-secondary" type="button" data-location-adjust="manual">Escribir direccion</button>
+            <button class="btn-secondary" type="button" data-location-adjust="manual">Escribir dirección</button>
             <button class="btn-primary" type="button" data-location-adjust="confirm">Confirmar punto</button>
           </div>
         </div>
@@ -442,8 +442,8 @@
       <div class="drawer-body chat-body">
         <div class="chat-list" id="chatMessages" aria-live="polite" aria-label="Mensajes del chat"></div>
         <form class="chat-form" id="chatForm">
-          <label class="sr-only" for="chatInput">Escribi un mensaje</label>
-          <input id="chatInput" type="text" maxlength="500" placeholder="Escribi un mensaje..." autocomplete="off">
+          <label class="sr-only" for="chatInput">Escribí un mensaje</label>
+          <input id="chatInput" type="text" maxlength="500" placeholder="Escribí un mensaje..." autocomplete="off">
           <button class="btn-primary" type="submit">Enviar</button>
         </form>
       </div>
@@ -458,11 +458,11 @@
         <div class="support-panel">
           <div class="client-empty-state">
             <strong>Centro de ayuda</strong>
-            <span id="supportStatusText">Contanos que paso y el equipo MIMI Go lo va a revisar.</span>
+            <span id="supportStatusText">Contanos qué pasó y el equipo MIMI lo va a revisar.</span>
           </div>
           <form class="support-form" id="supportForm">
-            <label class="sr-only" for="supportInput">Escribi tu consulta</label>
-            <textarea id="supportInput" maxlength="800" rows="4" placeholder="Escribi tu consulta de soporte..."></textarea>
+            <label class="sr-only" for="supportInput">Escribí tu consulta</label>
+            <textarea id="supportInput" maxlength="800" rows="4" placeholder="Escribí tu consulta de soporte..."></textarea>
             <button class="btn-primary" type="submit">Enviar consulta</button>
           </form>
           <div class="support-thread" id="supportThread" aria-live="polite"></div>
@@ -480,13 +480,13 @@
           <img id="accountDrawerAvatar" alt="" referrerpolicy="no-referrer">
           <div>
             <strong id="accountDrawerName">Usuario</strong>
-            <span id="accountDrawerEmail">Sesion activa</span>
+            <span id="accountDrawerEmail">Sesión activa</span>
           </div>
         </article>
 
         <article class="account-menu-card">
           <span class="eyebrow">Ultimo movimiento</span>
-          <strong id="accountLastServiceTitle">Todavia no tenes servicios recientes</strong>
+          <strong id="accountLastServiceTitle">Todavía no tenés servicios recientes</strong>
           <small id="accountLastServiceMeta">Cuándo contrates uno, aparece aca.</small>
         </article>
 
@@ -504,14 +504,14 @@
 
     <nav class="client-bottom-nav" aria-label="Navegacion principal de servicios">
       <button type="button" class="is-active" data-client-view="home" aria-label="Ir al inicio">Inicio</button>
-      <button type="button" data-client-view="services" aria-label="Ir a servicios">Servicios</button>
+      <button type="button" data-client-view="services" aria-label="Ver mi pedido">Mi pedido</button>
       <button type="button" data-client-view="providers" aria-label="Ir a prestadores">Prestadores</button>
       <button type="button" data-client-view="support" data-action="support" id="openSupportDrawer" aria-label="Abrir soporte">Soporte</button>
     </nav>
 
     <div class="sticky-request-bar">
       <button class="btn-primary request-nearest" id="requestNearestButton" type="button" data-provider-select="" disabled>
-        Solicitar al mas cercano
+        Solicitar al más cercano
       </button>
     </div>
 
@@ -519,7 +519,7 @@
       <section class="request-confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="requestConfirmTitle">
         <div class="request-confirm-head">
           <span class="eyebrow">Confirmar solicitud</span>
-          <h2 id="requestConfirmTitle">Revisa antes de enviar</h2>
+          <h2 id="requestConfirmTitle">Revisá antes de enviar</h2>
           <p>Confirmamos los datos clave antes de notificar al prestador.</p>
         </div>
         <div class="confirm-priority">
@@ -554,7 +554,7 @@
           <p id="locationConfirmMeta">Confirmalo o ajustalo en el mapa.</p>
         </div>
         <div class="location-confirm-address">
-          <span>Direccion detectada</span>
+          <span>Dirección detectada</span>
           <strong id="locationConfirmAddress">Ubicacion detectada</strong>
         </div>
         <div class="confirm-actions location-confirm-actions">
@@ -606,7 +606,7 @@
           <p id="reviewServiceTitle">Calificar servicio</p>
         </div>
         <form id="reviewForm" class="review-form">
-          <div class="review-stars" role="group" aria-label="Elegir calificacion">
+          <div class="review-stars" role="group" aria-label="Elegir calificación">
             <button type="button" data-review-rating="1" aria-label="1 estrella">★</button>
             <button type="button" data-review-rating="2" aria-label="2 estrellas">★</button>
             <button type="button" data-review-rating="3" aria-label="3 estrellas">★</button>
@@ -616,7 +616,7 @@
           <p id="reviewStatusText">Tu calificación ayuda a ordenar mejor la experiencia. Solo estrellas, sin comentarios públicos.</p>
           <div class="confirm-actions">
             <button class="btn-secondary" type="button" data-review-close>Ahora no</button>
-            <button class="btn-primary" id="reviewSubmitButton" type="submit">Guardar calificacion</button>
+            <button class="btn-primary" id="reviewSubmitButton" type="submit">Guardar calificación</button>
           </div>
         </form>
       </section>
@@ -648,7 +648,7 @@
           Continuar con Google
         </button>
       </div>
-      <small>Android puede mostrar un aviso del navegador antes de abrir Google.</small>
+      <small>Si el navegador pide confirmación antes de abrir Google, elegí tu cuenta y continuá.</small>
     </section>
   </div>
 
@@ -717,7 +717,7 @@
 
   <script src="/mimi-servicios/env.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script type="module" src="/mimi-servicios/src/main-client.js?v=2026.12.22.2"></script>
+  <script type="module" src="/mimi-servicios/src/main-client.js?v=2026.12.22.3"></script>
   <script type="module" src="/mimi-servicios/src/services/quote-panel.js?v=2026.12.18.1"></script>
   <script type="module" src="/mimi-servicios/src/services/error-reporter.js?v=2026.12.18.2"></script>
 </body>

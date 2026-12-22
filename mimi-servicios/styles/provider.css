@@ -23801,3 +23801,64 @@ body.provider-authenticated .offer-glass {
 body.provider-authenticated[data-provider-sheet="expanded"] .sheet-close-btn {
   right: 68px !important;
 }
+
+
+/* mimi-push-panel-style: bloque de notificaciones del dispositivo en Cuenta */
+.provider-push-status-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #fde68a;
+  border-radius: 16px;
+  background: #fffbeb;
+  color: #78350f;
+}
+.provider-push-status-panel > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.provider-push-status-panel strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+.provider-push-status-panel span {
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.provider-push-status-panel button[data-provider-enable-push] {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.provider-push-status-panel[data-status="ok"] {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+/* mimi-roadmap-legible: los pasos del wizard de servicios ya no se cortan */
+body.provider-authenticated[data-provider-tab="pricing"] #providerBusinessPanel .provider-service-builder-roadmap strong,
+body.provider-authenticated[data-provider-tab="pricing"] #providerBusinessPanel .provider-service-builder-roadmap small {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  line-height: 1.2 !important;
+}
+body.provider-authenticated[data-provider-tab="pricing"] #providerBusinessPanel .provider-service-builder-roadmap strong { font-size: 12px !important; }
+body.provider-authenticated[data-provider-tab="pricing"] #providerBusinessPanel .provider-service-builder-roadmap small { font-size: 11px !important; }
+@media (max-width: 720px) {
+  body.provider-authenticated[data-provider-tab="pricing"] #providerBusinessPanel .provider-service-builder-roadmap { grid-auto-columns: minmax(112px, 1fr) !important; }
+}

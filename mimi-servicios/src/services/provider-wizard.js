@@ -14,7 +14,7 @@ function injectStyle() {
   st.id = STYLE_ID;
   st.textContent = `
     .pw-hidden { display: none !important; }
-    #providerWizardNav { position: sticky; bottom: 8px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; padding: 10px 12px; background: #111827; color: #fff; border-radius: 14px; box-shadow: 0 8px 22px rgba(0,0,0,.28); }
+    #providerWizardNav { position: static; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; padding: 10px 12px; background: #111827; color: #fff; border-radius: 14px; box-shadow: 0 8px 22px rgba(0,0,0,.28); }
     #providerWizardNav .pw-step { flex: 1; min-width: 140px; font-size: 12px; line-height: 1.3; }
     #providerWizardNav .pw-step b { display: block; font-size: 14px; }
     #providerWizardNav button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 800; font-size: 13px; cursor: pointer; }
@@ -120,6 +120,21 @@ function renderRubroPicker(form, ai, isRubroStep) {
   });
 }
 
+function scrollWizardToTop(form) {
+  try {
+    let node = form?.parentElement;
+    while (node && node !== document.body) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(`${style.overflowY} ${style.overflow}`) && node.scrollHeight > node.clientHeight + 8) {
+        node.scrollTop = 0;
+        return;
+      }
+      node = node.parentElement;
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  } catch (_e) {}
+}
+
 function apply(form) {
   injectStyle();
   const parts = getParts(form);
@@ -187,6 +202,7 @@ function apply(form) {
       wizardMsg = "";
       stepIndex = Math.max(0, stepIndex - 1);
       apply(form);
+      scrollWizardToTop(form);
     });
   }
   if (nextBtn) {
@@ -206,6 +222,7 @@ function apply(form) {
       wizardMsg = "";
       stepIndex = Math.min(parts.length, stepIndex + 1);
       apply(form);
+      scrollWizardToTop(form);
       if (stepIndex < parts.length) {
         try { parts[stepIndex].el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (_e) {}
       }

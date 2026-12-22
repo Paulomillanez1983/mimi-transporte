@@ -5560,3 +5560,16 @@ body[data-client-view="trust"] .client-trust-center {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* mimi-category-skeleton: placeholders mientras cargan los rubros reales */
+.category-skeleton { pointer-events: none; }
+.category-skeleton span, .category-skeleton strong, .category-skeleton small {
+  color: transparent !important;
+  background: #e2e8f0;
+  border-radius: 8px;
+}
+.category-skeleton strong { min-height: 14px; width: 70%; }
+.category-skeleton small { min-height: 10px; width: 90%; }
+@keyframes mimiSkeletonPulse { 0% { opacity: .55; } 50% { opacity: .95; } 100% { opacity: .55; } }
+.category-skeleton { animation: mimiSkeletonPulse 1.1s ease-in-out infinite; }
