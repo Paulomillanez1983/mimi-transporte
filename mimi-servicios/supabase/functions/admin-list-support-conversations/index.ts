@@ -82,9 +82,55 @@ serve(async (req) => {
 
     if (error) throw error;
 
+    // La bandeja de soporte mostraba "Usuario" en todas las filas: se completa email y nombre
+    // del participante (cliente o prestador) buscando en los perfiles por user_id.
+    const rows = (conversations ?? []) as Array<Record<string, unknown>>;
+    const userIds = Array.from(
+      new Set(
+        rows
+          .flatMap((c) => [c.client_user_id, c.provider_user_id])
+          .filter(Boolean)
+          .map((value) => String(value))
+      )
+    );
+
+    const contactByUser = new Map<string, { email: string; full_name: string }>();
+    if (userIds.length) {
+      const [trust, clientProfiles, providers] = await Promise.all([
+        supabase.from("customer_trust_profiles").select("user_id,email,full_name").in("user_id", userIds),
+        supabase.from("svc_client_profiles").select("user_id,email,full_name").in("user_id", userIds),
+        supabase.from("svc_providers").select("user_id,email,full_name").in("user_id", userIds)
+      ]);
+      const add = (list: unknown) => {
+        for (const item of (list ?? []) as Array<Record<string, unknown>>) {
+          if (!item.user_id || !item.email) continue;
+          contactByUser.set(String(item.user_id), {
+            email: String(item.email),
+            full_name: item.full_name ? String(item.full_name) : ""
+          });
+        }
+      };
+      add(trust.data);
+      add(clientProfiles.data);
+      add(providers.data);
+    }
+
+    const enriched = rows.map((conversation) => {
+      const role = String(conversation.participant_role || "").toLowerCase();
+      const targetId = role === "provider"
+        ? String(conversation.provider_user_id || conversation.client_user_id || "")
+        : String(conversation.client_user_id || conversation.provider_user_id || "");
+      const contact = contactByUser.get(targetId);
+      return {
+        ...conversation,
+        email: contact?.email || "",
+        name: contact?.full_name || ""
+      };
+    });
+
     return new Response(JSON.stringify({
       ok: true,
-      conversations: conversations ?? []
+      conversations: enriched
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
